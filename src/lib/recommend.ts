@@ -1,6 +1,7 @@
 import type { Entry, HobbyCategory } from '@/types/database'
 import { HOBBY_MAP } from './hobbies'
 import { apiAuthHeaders } from './apiAuth'
+import { catalogHours } from './hours'
 import {
   bucketFor, entryHours, isOngoingSeries, parseTags, tagsOf,
   type CategoryTaste, type TasteProfile,
@@ -406,7 +407,15 @@ export async function fetchCandidates(briefs: Array<DiscoveryBrief & { subtype?:
     if (!res.ok) return { candidates: [], problems: [`the suggestion service returned ${res.status}`] }
     const data = await res.json()
     return {
-      candidates: ((data.candidates ?? []) as Candidate[]).map((c) => ({ ...c, tags: parseTags(c.tags.join(', ')) })),
+      // The server sizes books at the default pace; re-size print books at the
+      // reader's own, so suggestions sit in the same hours your library does.
+      candidates: ((data.candidates ?? []) as Candidate[]).map((c) => ({
+        ...c,
+        tags: parseTags(c.tags.join(', ')),
+        hours: c.category === 'books' && c.book_subtype === 'book' && c.progress_total
+          ? catalogHours({ kind: 'books', pages: c.progress_total })
+          : c.hours,
+      })),
       problems: (data.problems ?? []) as string[],
     }
   } catch {

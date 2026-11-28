@@ -1,6 +1,6 @@
 // Bump APP_VERSION and add an entry when shipping tester-visible changes — the
 // "What's New" popup fires for anyone whose last-seen version is older.
-export const APP_VERSION = '0.12.2'
+export const APP_VERSION = '0.12.3'
 
 // A release's headline changes, walked through one at a time before the full
 // list. Each step pairs a short claim with a miniature of the page it is about;
@@ -14,6 +14,14 @@ export interface Tour { steps: TourStep[]; cta: { label: string; href: string } 
 export interface ChangelogEntry { version: string; date: string; items: string[]; tour?: Tour }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.12.3',
+    date: 'Dec 2026',
+    items: [
+      'Reading pace in Settings: time yourself on one page (there is a stopwatch) and every book estimate uses your speed instead of the default 90 seconds a page',
+      'A book you are reading shows how long the rest will take at your pace, under its progress bar',
+    ],
+  },
   {
     version: '0.12.2',
     date: 'Dec 2026',

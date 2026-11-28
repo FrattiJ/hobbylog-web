@@ -170,7 +170,7 @@ export async function clearAllData(): Promise<void> {
 
 // ── Profile (cloud: tracked hobbies + onboarding state, synced across devices) ──
 
-export type WebProfile = Profile & { onboarded: boolean; steam_id: string | null; steam_persona: string | null; steam_sync_playtime: boolean; steam_auto_import: boolean }
+export type WebProfile = Profile & { onboarded: boolean; steam_id: string | null; steam_persona: string | null; steam_sync_playtime: boolean; steam_auto_import: boolean; reading_sec_per_page: number | null }
 
 export async function getProfile(): Promise<WebProfile> {
   // getSession() reads the stored JWT locally; getUser() would round-trip to the
@@ -187,7 +187,13 @@ export async function getProfile(): Promise<WebProfile> {
   let avatar_url: string | null = null
   let steam_sync_playtime = true
   let steam_auto_import = false
+  let reading_sec_per_page: number | null = null
   if (userId) {
+    // Read on its own so a database without migration 0015 still loads the
+    // profile: a missing column fails the whole select, and a failed profile
+    // read here would try to re-create the row.
+    const pace = supabase.from('web_profile').select('reading_sec_per_page').eq('user_id', userId).maybeSingle()
+      .then(({ data, error }) => (error ? null : ((data?.reading_sec_per_page as number | null) ?? null)), () => null)
     const { data: row } = await supabase.from('web_profile').select('username, enabled_hobbies, onboarded, steam_id, steam_persona, avatar_url, steam_sync_playtime, steam_auto_import').eq('user_id', userId).maybeSingle()
     if (row) {
       username = (row.username as string) || emailName
@@ -204,8 +210,17 @@ export async function getProfile(): Promise<WebProfile> {
       onboarded = (count ?? 0) > 0
       await supabase.from('web_profile').insert({ user_id: userId, username, onboarded })
     }
+    reading_sec_per_page = await pace
   }
-  return { id: userId || '1', username, avatar_url, bio: null, enabled_hobbies: enabled, created_at: '', onboarded, steam_id, steam_persona, steam_sync_playtime, steam_auto_import }
+  return { id: userId || '1', username, avatar_url, bio: null, enabled_hobbies: enabled, created_at: '', onboarded, steam_id, steam_persona, steam_sync_playtime, steam_auto_import, reading_sec_per_page }
+}
+
+/** Save your reading pace in seconds per page, or null to go back to the default. */
+export async function setReadingPaceSetting(secPerPage: number | null): Promise<void> {
+  const userId = await currentUserId()
+  const { error } = await supabase.from('web_profile').upsert({ user_id: userId, reading_sec_per_page: secPerPage })
+  if (error) throw new Error(error.message)
+  notifyProfileChanged()
 }
 
 export async function setSteamPrefs(prefs: { sync_playtime?: boolean; auto_import?: boolean }): Promise<void> {

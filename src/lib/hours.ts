@@ -3,11 +3,34 @@ import { HOBBY_MAP } from './hobbies'
 
 // Reading/listening rates for turning a book's page/chapter counts into hours.
 // These are estimates (real reading speed varies) — tune here if they feel off.
-const READ_MIN_PER_PAGE = 1.5      // ~40 pages/hour, typical adult prose
+export const DEFAULT_READ_SEC_PER_PAGE = 90 // ~40 pages/hour, typical adult prose
 const AUDIO_MIN_PER_PAGE = 1.8     // audiobook narration vs the print page count
 const MANGA_MIN_PER_CHAPTER = 6    // manga / light-novel chapter
 const COMIC_MIN_PER_ISSUE = 12     // single comic issue
 const WEBTOON_MIN_PER_EPISODE = 5  // webtoon episode
+
+// The reader's own pace, set in Settings from a timed page. It lives here as
+// module state rather than a parameter because every hours figure in the app
+// funnels through this file, and ClientLayout sets it before any page renders
+// (children wait on the profile), so nothing computes with a stale rate.
+// Only print pages use it: narration speed and chapter lengths are not yours.
+let readSecPerPage = DEFAULT_READ_SEC_PER_PAGE
+
+/** Set the reader's pace in seconds per page; null or junk restores the default. */
+export function setReadingPace(secPerPage: number | null | undefined): void {
+  const n = Number(secPerPage)
+  readSecPerPage = Number.isFinite(n) && n >= 10 && n <= 1200 ? n : DEFAULT_READ_SEC_PER_PAGE
+}
+
+/** The pace in effect, in seconds per page. */
+export function readingPace(): number {
+  return readSecPerPage
+}
+
+/** Minutes to read `pages` print pages at the current pace. */
+export function readingMinutes(pages: number): number {
+  return (Math.max(0, pages) * readSecPerPage) / 60
+}
 
 // A book's length in hours. `count` is progress_total (full) or progress_current
 // (spent), in the subtype's native unit (pages, chapters, issues, episodes).
@@ -19,7 +42,7 @@ function bookHours(e: Entry, count: number): number {
     sub === 'manga' || sub === 'light_novel' ? MANGA_MIN_PER_CHAPTER :
     sub === 'comic' ? COMIC_MIN_PER_ISSUE :
     sub === 'webtoon' ? WEBTOON_MIN_PER_EPISODE :
-    READ_MIN_PER_PAGE // 'book' and default
+    readSecPerPage / 60 // 'book' and default
   return (count * perUnit) / 60
 }
 
@@ -45,7 +68,7 @@ export function catalogHours(input: CatalogLength): number | null {
       if (!eps) return null
       return round((eps * (Number(input.episodeRuntimeMin) || 22)) / 60)
     }
-    case 'books':     return round(((Number(input.pages) || 0) * READ_MIN_PER_PAGE) / 60)
+    case 'books':     return round(readingMinutes(Number(input.pages) || 0) / 60)
     case 'manga':     return round(((Number(input.chapters) || 0) * MANGA_MIN_PER_CHAPTER) / 60)
   }
 }

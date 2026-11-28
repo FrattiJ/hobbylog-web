@@ -12,6 +12,7 @@ import { HOBBY_ICON_MAP } from '@/components/hobbyIcons'
 import { useHobbies } from '@/components/HobbyContext'
 import ExportPanel from '@/components/ExportPanel'
 import TimeWindowsPanel from '@/components/TimeWindowsPanel'
+import ReadingPacePanel from '@/components/ReadingPacePanel'
 import NewPasswordForm from '@/components/NewPasswordForm'
 import { useConfirm } from '@/components/ConfirmDialog'
 
@@ -188,6 +189,9 @@ export default function SettingsPage() {
 
       {/* Hobby time windows */}
       <TimeWindowsPanel />
+
+      {/* Reading pace */}
+      <ReadingPacePanel />
 
       {/* Export */}
       <ExportPanel />

@@ -20,6 +20,9 @@ import { useConfirm } from '@/components/ConfirmDialog'
 import { pastFinishesOf, sortPast, ordinal, type PastFinish } from '@/lib/finishes'
 import EntryLists from './EntryLists'
 import { logsByPosition, positionLabel, readBetween } from '@/lib/position'
+import Link from 'next/link'
+import { readingPace, readingMinutes, DEFAULT_READ_SEC_PER_PAGE } from '@/lib/hours'
+import { fmtDuration } from '@/lib/windows'
 
 const ACCENT = '#a577f2'
 const META_KEYS = ['genres', 'platforms', 'author', 'narrator', 'publisher', 'rating', 'release_year', 'director', 'studios', 'developers', 'publishers', 'networks', 'creator', 'streaming'] as const
@@ -100,6 +103,16 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   const tmdbId = entry.external_source === 'tmdb' ? entry.external_id : null
   const isManga = entry.hobby_category === 'books' && entry.book_subtype === 'manga'
   const isGameEntry = entry.hobby_category === 'games'
+  // Print books: how long the rest takes at the reader's pace (Settings).
+  const readEstimate = (() => {
+    if (entry.hobby_category !== 'books' || (entry.book_subtype && entry.book_subtype !== 'book') || isCompleted) return null
+    const total = parseFloat(progressTotal) || 0
+    if (!total) return null
+    const left = Math.max(0, total - (parseFloat(progressCurrent) || 0))
+    if (!left) return null
+    const perHour = Math.round((3600 / readingPace()) * 10) / 10
+    return `About ${fmtDuration(readingMinutes(left))} of reading left, at ${perHour} pages an hour.`
+  })()
   // Unit for the "progress" field in the session log (pages, chapters, episodes…).
   const progUnit = (entry.hobby_category === 'books' && entry.book_subtype
     ? BOOK_SUBTYPE_MAP[entry.book_subtype as keyof typeof BOOK_SUBTYPE_MAP]?.progressUnit
@@ -744,6 +757,13 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
                   </div>
                   <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', textAlign: 'right', margin: '4px 0 0' }}>{progressPct}%</p>
                 </div>
+              )}
+
+              {readEstimate && (
+                <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: 0, lineHeight: 1.5 }}>
+                  {readEstimate}
+                  {readingPace() === DEFAULT_READ_SEC_PER_PAGE && <> Time a page in <Link href="/settings" style={{ color: accent }}>Settings</Link> to use your own pace.</>}
+                </p>
               )}
 
               {!isCompleted && (

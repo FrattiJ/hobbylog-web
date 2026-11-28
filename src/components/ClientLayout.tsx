@@ -14,6 +14,7 @@ import WhatsNew from './WhatsNew'
 import { HobbyContext } from './HobbyContext'
 import { hasUnseenChangelog, markChangelogSeen } from '@/lib/changelog'
 import { HOBBIES } from '@/lib/hobbies'
+import { setReadingPace } from '@/lib/hours'
 import { getProfile, setEnabledHobbies, completeOnboarding, PROFILE_CHANGED_EVENT, type WebProfile } from '@/lib/db'
 import { getTheme, applyTheme, getDisplaySize, applyDisplaySize } from '@/lib/theme'
 import type { HobbyCategory } from '@/types/database'
@@ -49,6 +50,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const loadProfile = useCallback(() => {
     getProfile().then((p) => {
+      // Before children render, so every hours figure uses the reader's pace.
+      setReadingPace(p.reading_sec_per_page)
       setProfile(p)
       if (p.enabled_hobbies) setEnabledIds(p.enabled_hobbies)
       setProfileReady(true)
