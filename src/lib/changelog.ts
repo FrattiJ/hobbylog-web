@@ -1,6 +1,6 @@
 // Bump APP_VERSION and add an entry when shipping tester-visible changes — the
 // "What's New" popup fires for anyone whose last-seen version is older.
-export const APP_VERSION = '0.12.0'
+export const APP_VERSION = '0.12.1'
 
 // A release's headline changes, walked through one at a time before the full
 // list. Each step pairs a short claim with a miniature of the page it is about;
@@ -14,6 +14,14 @@ export interface Tour { steps: TourStep[]; cta: { label: string; href: string } 
 export interface ChangelogEntry { version: string; date: string; items: string[]; tour?: Tour }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.12.1',
+    date: 'Nov 2026',
+    items: [
+      'Books log by the page you got to, not the pages you read. Hobbylog works out the count from where your last log left off',
+      'Starting to log a book you are already part way through? Set From to where you were, and only what you read after that counts',
+    ],
+  },
   {
     version: '0.12.0',
     date: 'Nov 2026',

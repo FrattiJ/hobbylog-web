@@ -8,6 +8,7 @@ import { CLIP } from './MechCard'
 import type { Entry } from '@/types/database'
 import { useEscape } from '@/lib/useEscape'
 import { todayIso } from '@/lib/format'
+import { logsByPosition, positionLabel, readBetween } from '@/lib/position'
 
 export default function QuickLogModal({ onClose, onLogged }: { onClose: () => void; onLogged?: () => void }) {
   useEscape(onClose)
@@ -18,6 +19,9 @@ export default function QuickLogModal({ onClose, onLogged }: { onClose: () => vo
   const [minutes, setMinutes] = useState('')
   const [progress, setProgress] = useState('')
   const [notes, setNotes] = useState('')
+  // Books: where you got to, and (blank = current position) where you started.
+  const [from, setFrom] = useState('')
+  const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
 
@@ -30,7 +34,15 @@ export default function QuickLogModal({ onClose, onLogged }: { onClose: () => vo
   async function log() {
     if (!selected) return
     const dur = (parseInt(hours) || 0) * 60 + (parseInt(minutes) || 0)
-    const prog = progress ? parseFloat(progress) : null
+    let prog = progress ? parseFloat(progress) : null
+    const byPosition = logsByPosition(selected)
+    let reached: number | null = null
+    if (byPosition && prog != null) {
+      const r = readBetween(from !== '' ? parseFloat(from) : (selected.progress_current || 0), prog)
+      if (!r.ok) { setError(r.error); return }
+      prog = r.read; reached = r.reached
+    }
+    setError(null)
     if (!dur && prog == null) return
     setBusy(true)
     const date = todayIso()
@@ -48,7 +60,9 @@ export default function QuickLogModal({ onClose, onLogged }: { onClose: () => vo
       else if ((selected.hobby_category === 'movies' || isAudiobook) && prog == null && dur) inc = dur
       if (inc && inc > 0) {
         const total = selected.progress_total || (selected.hobby_category === 'games' && selected.metadata?.time_to_beat ? Number(selected.metadata.time_to_beat) : null) || Number.MAX_SAFE_INTEGER
-        update.progress_current = Math.round(Math.min((selected.progress_current || 0) + inc, total) * 10) / 10
+        update.progress_current = reached != null
+          ? Math.min(reached, total)
+          : Math.round(Math.min((selected.progress_current || 0) + inc, total) * 10) / 10
       }
       if (Object.keys(update).length) await updateEntry(selected.id, update)
       // Logging moves a backlog item to In Progress — close the rank gap it leaves.
@@ -102,8 +116,14 @@ export default function QuickLogModal({ onClose, onLogged }: { onClose: () => vo
               <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
                 <div style={{ flex: 1 }}><p style={label}>hrs</p><input type="number" min={0} value={hours} onChange={(e) => setHours(e.target.value)} placeholder="0" style={inp} aria-label="hrs" /></div>
                 <div style={{ flex: 1 }}><p style={label}>min</p><input type="number" min={0} value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="0" style={inp} aria-label="min" /></div>
-                <div style={{ flex: 1 }}><p style={label}>+{HOBBY_MAP[selected.hobby_category]?.progressUnit ?? 'progress'}</p><input type="number" min={0} aria-label="Progress made" value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="0" style={inp} /></div>
+                {logsByPosition(selected) ? (<>
+                  <div style={{ flex: 1 }}><p style={label}>from</p><input type="number" min={0} aria-label={`Starting ${positionLabel(selected).toLowerCase()}`} value={from} onChange={(e) => setFrom(e.target.value)} placeholder={String(selected.progress_current || 0)} style={inp} /></div>
+                  <div style={{ flex: 1 }}><p style={label}>got to</p><input type="number" min={0} aria-label={`${positionLabel(selected)} reached`} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder={positionLabel(selected)} style={inp} /></div>
+                </>) : (
+                  <div style={{ flex: 1 }}><p style={label}>+{HOBBY_MAP[selected.hobby_category]?.progressUnit ?? 'progress'}</p><input type="number" min={0} aria-label="Progress made" value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="0" style={inp} /></div>
+                )}
               </div>
+              {error && <p role="alert" style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#f87171', margin: '0 0 12px' }}>{error}</p>}
               <p style={label}>Notes</p>
               <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="—" style={{ ...inp, marginBottom: 16 }} aria-label="Notes" />
               <button onClick={log} disabled={busy}

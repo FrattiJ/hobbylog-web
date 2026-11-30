@@ -19,6 +19,7 @@ import { formatDay, todayIso, isoDayOf, dayToTimestamp } from '@/lib/format'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { pastFinishesOf, sortPast, ordinal, type PastFinish } from '@/lib/finishes'
 import EntryLists from './EntryLists'
+import { logsByPosition, positionLabel, readBetween } from '@/lib/position'
 
 const ACCENT = '#a577f2'
 const META_KEYS = ['genres', 'platforms', 'author', 'narrator', 'publisher', 'rating', 'release_year', 'director', 'studios', 'developers', 'publishers', 'networks', 'creator', 'streaming'] as const
@@ -71,6 +72,9 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   const [community, setCommunity] = useState<CommunityStats | null>(null)
   const [sHours, setSHours] = useState(''); const [sMinutes, setSMinutes] = useState('')
   const [sProgress, setSProgress] = useState(''); const [sNotes, setSNotes] = useState('')
+  // Books log where you got to. "From" is blank until edited, meaning the
+  // entry's current position.
+  const [sFrom, setSFrom] = useState('')
 
   useEffect(() => {
     if (entry.external_source && entry.external_id) {
@@ -104,6 +108,8 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   // Percent hobbies advance via the checklist; % progress makes no sense to add.
   const isRecipe = !!hobby?.recipe
   const showSessionProgress = !isGameEntry && !hobby?.percentBased && progUnit !== '%' && !isRecipe
+  const byPosition = showSessionProgress && logsByPosition(entry)
+  const posLabel = positionLabel(entry)
   const isPercent = !!hobby?.percentBased
   // Going round again is for things you watch, read or play. A recipe already
   // counts how often it was made, and a build is finished once.
@@ -387,6 +393,15 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
     // For games the time spent is the hours played, so feed it straight into
     // progress rather than asking for the same number twice.
     let prog = sProgress ? parseFloat(sProgress) : null
+    // Books: the field holds the position reached, and the count read is the
+    // gap from where the last log left off (or from an edited "From").
+    let reached: number | null = null
+    if (byPosition && sProgress) {
+      const from = sFrom !== '' ? parseFloat(sFrom) : (parseFloat(progressCurrent) || 0)
+      const r = readBetween(from, parseFloat(sProgress))
+      if (!r.ok) { toastError(r.error); return }
+      prog = r.read; reached = r.reached
+    }
     if (isGameEntry && dur > 0) prog = Math.round((dur / 60) * 10) / 10
     // Movies and audiobooks count minutes, so a sitting's length is its progress.
     // Recipes count cooks: every log is one more time it was made.
@@ -397,7 +412,9 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
     try {
       await insertSession({ entry_id: entry.id, date: todayIso(), duration_minutes: dur || null, progress_logged: prog, notes: sNotes.trim() || null })
       if (prog && prog > 0) {
-        const cur = Math.round(((parseFloat(progressCurrent) || 0) + prog) * 10) / 10
+        const cur = reached != null
+          ? Math.min(reached, effectiveTotal || Number.MAX_SAFE_INTEGER)
+          : Math.round(((parseFloat(progressCurrent) || 0) + prog) * 10) / 10
         setProgressCurrent(String(cur))
         // Cooking a recipe that was still on the to-try list means it is made.
         const firstCook = isRecipe && status !== 'completed'
@@ -405,7 +422,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
         await updateEntry(entry.id, { progress_current: cur, ...(firstCook ? { status: 'completed', date_completed: entry.date_completed ?? today } : {}) })
         if (firstCook) { setStatus('completed'); await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory) }
       }
-      setSHours(''); setSMinutes(''); setSProgress(''); setSNotes(''); loadExtras(); onChanged()
+      setSHours(''); setSMinutes(''); setSProgress(''); setSFrom(''); setSNotes(''); loadExtras(); onChanged()
     } catch { /* noop */ }
     setBusy(false)
   }
@@ -755,6 +772,8 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
                 ? 'Each log counts as one more time you made it. Time and notes are optional.'
                 : isGameEntry
                 ? 'How long you played — added to your hours.'
+                : byPosition
+                ? `How long you spent, and the ${posLabel.toLowerCase()} you got to. The ${progUnit} read are worked out from where you started.`
                 : `How long you spent${showSessionProgress ? `, and how much ${progUnit} you got through` : ''}.`}
             </p>
             {(() => {
@@ -770,7 +789,19 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
                       <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>m</span>
                     </div>
                   </div>
-                  {showSessionProgress && (
+                  {byPosition && (
+                    <>
+                      <div>
+                        <span style={miniLabel}>From {posLabel.toLowerCase()}</span>
+                        <input type="number" min={0} value={sFrom} onChange={(e) => setSFrom(e.target.value)} placeholder={String(parseFloat(progressCurrent) || 0)} aria-label={`Starting ${posLabel.toLowerCase()}`} style={{ ...inp, width: 80 }} />
+                      </div>
+                      <div>
+                        <span style={miniLabel}>Got to {posLabel.toLowerCase()}</span>
+                        <input type="number" min={0} value={sProgress} onChange={(e) => setSProgress(e.target.value)} placeholder={posLabel} aria-label={`${posLabel} reached`} style={{ ...inp, width: 92 }} />
+                      </div>
+                    </>
+                  )}
+                  {showSessionProgress && !byPosition && (
                     <div>
                       <span style={miniLabel}>Progress (+{progUnit})</span>
                       <input type="number" min={0} value={sProgress} onChange={(e) => setSProgress(e.target.value)} placeholder={`+${progUnit}`} aria-label={`Progress in ${progUnit}`} style={{ ...inp, width: 92 }} />
