@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server'
+import { MEAL_TAG_LABEL, readRecipe } from '@/lib/recipe'
 import { badRequest, hobbyName, isPercent, libraryQuery, ok, osContext, searchParamsObject } from '@/lib/os/server'
 
 // GET /api/os/library?since=YYYY-MM-DD, read-only, for Personal OS.
 // This user's entries updated on or after `since` (default: all). The OS's
-// nightly cron turns them into 99 Meta/data/hobbylog.json in the vault.
+// nightly cron turns them into 99 Meta/data/hobbylog.json in the vault, and
+// cooking entries also carry their recipe, which it writes to 20 Areas/Recipes.
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
@@ -19,12 +21,27 @@ interface LibraryRow {
   progress_total: number | null
   date_completed: string | null
   updated_at: string
+  metadata: Record<string, unknown> | null
 }
 
 const COLUMNS =
-  'id, title, hobby_category, book_subtype, status, rating, notes, progress_current, progress_total, date_completed, updated_at'
+  'id, title, hobby_category, book_subtype, status, rating, notes, progress_current, progress_total, date_completed, updated_at, metadata'
 
 const PAGE = 1000
+
+// A recipe as the OS gets it (D 7.11): read through readRecipe() so it is
+// exactly what the app shows, with meal tags as their labels.
+function osRecipe(metadata: Record<string, unknown> | null) {
+  const r = readRecipe(metadata)
+  return {
+    ingredients: r.ingredients,
+    steps: r.steps,
+    mealTags: r.meal_tags.map((t) => MEAL_TAG_LABEL[t] ?? t),
+    difficulty: r.difficulty,
+    cookMinutes: r.cook_minutes,
+    servings: r.servings,
+  }
+}
 
 export async function GET(req: Request) {
   const ctx = osContext(req)
@@ -63,6 +80,7 @@ export async function GET(req: Request) {
       notes: e.notes ?? '',
       completedAt: e.date_completed ? e.date_completed.slice(0, 10) : null,
       updatedAt: e.updated_at,
+      ...(e.hobby_category === 'cooking' ? { recipe: osRecipe(e.metadata) } : {}),
     }))
 
     return ok({ entries })
