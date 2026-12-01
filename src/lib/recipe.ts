@@ -10,6 +10,7 @@ export interface RecipeData {
   meal_tags: string[]
   difficulty: Difficulty | null
   cook_minutes: number | null
+  servings: number | null
 }
 
 export const MEAL_TAGS: { id: string; label: string }[] = [
@@ -34,7 +35,7 @@ export const DIFFICULTIES: { id: Difficulty; label: string; color: string }[] = 
   { id: 'hard',   label: 'Hard',   color: '#f15959' },
 ]
 
-export const EMPTY_RECIPE: RecipeData = { ingredients: [], steps: [], meal_tags: [], difficulty: null, cook_minutes: null }
+export const EMPTY_RECIPE: RecipeData = { ingredients: [], steps: [], meal_tags: [], difficulty: null, cook_minutes: null, servings: null }
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : []
@@ -44,12 +45,14 @@ export function readRecipe(metadata: Record<string, unknown> | null | undefined)
   const m = metadata ?? {}
   const d = m.difficulty
   const mins = Number(m.cook_minutes)
+  const serves = Number(m.servings)
   return {
     ingredients: strings(m.ingredients),
     steps: strings(m.steps),
     meal_tags: strings(m.meal_tags),
     difficulty: d === 'easy' || d === 'medium' || d === 'hard' ? d : null,
     cook_minutes: m.cook_minutes != null && Number.isFinite(mins) && mins > 0 ? mins : null,
+    servings: m.servings != null && Number.isFinite(serves) && serves > 0 ? serves : null,
   }
 }
 
@@ -61,6 +64,7 @@ export function recipeMetadata(r: RecipeData): Record<string, unknown> {
     meal_tags: r.meal_tags,
     difficulty: r.difficulty,
     cook_minutes: r.cook_minutes,
+    servings: r.servings,
   }
 }
 

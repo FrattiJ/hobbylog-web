@@ -56,6 +56,12 @@ export default function RecipeFields({ value, onChange, accent }: {
             onChange={(e) => { const n = parseFloat(e.target.value); onChange({ ...value, cook_minutes: Number.isFinite(n) && n > 0 ? n : null }) }}
             style={inp} />
         </div>
+        <div style={{ flex: '1 1 120px' }}>
+          <p style={label}>Servings (optional)</p>
+          <input type="number" min={1} step={1} value={value.servings ?? ''} placeholder="—" aria-label="Servings"
+            onChange={(e) => { const n = parseInt(e.target.value, 10); onChange({ ...value, servings: Number.isFinite(n) && n > 0 ? n : null }) }}
+            style={inp} />
+        </div>
       </div>
 
       <div>

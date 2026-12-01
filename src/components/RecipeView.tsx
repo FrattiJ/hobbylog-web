@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Clock, Gauge, Check } from 'lucide-react'
+import { Clock, Gauge, Check, Users } from 'lucide-react'
 import { DIFFICULTIES, MEAL_TAG_LABEL, formatCookTime, type RecipeData } from '@/lib/recipe'
 
 // The recipe as you read it while cooking: tags and timings up top, ingredients
@@ -21,9 +21,10 @@ export default function RecipeView({ recipe, accent }: { recipe: RecipeData; acc
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {(time || difficulty || recipe.meal_tags.length > 0) && (
+      {(time || recipe.servings || difficulty || recipe.meal_tags.length > 0) && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {time && <span style={chip('#099bbe')}><Clock size={11} /> {time}</span>}
+          {recipe.servings && <span style={chip('#099bbe')}><Users size={11} /> Serves {recipe.servings}</span>}
           {difficulty && <span style={chip(difficulty.color)}><Gauge size={11} /> {difficulty.label}</span>}
           {recipe.meal_tags.map((t) => <span key={t} style={chip(accent)}>{MEAL_TAG_LABEL[t] ?? t}</span>)}
         </div>
