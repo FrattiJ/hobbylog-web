@@ -134,15 +134,19 @@ export default function TodayTab() {
     const found = stored.exercises.filter((d) => byId.has(d.exerciseId))
     if (found.length === 0) return
 
-    setRoutineId(stored.routineId)
-    setRoutineName(stored.routineName)
-    setDate(stored.date)
-    setDuration(stored.duration)
-    setNotes(stored.notes)
+    // A draft can have been written by a different build of the app (another
+    // tab, or a home-screen copy that has not reloaded), so a field may be
+    // missing. Fall back to defaults rather than restoring undefined, which
+    // would crash the first .trim() on save.
+    setRoutineId(stored.routineId ?? null)
+    setRoutineName(stored.routineName ?? null)
+    setDate(stored.date || isoDay(new Date()))
+    setDuration(stored.duration ?? '')
+    setNotes(stored.notes ?? '')
     hydrateAll(found.map((d) => ({
       exercise: byId.get(d.exerciseId)!,
       targets: d.targets ?? null,
-      sets: d.sets.length ? d.sets : [emptySet()],
+      sets: d.sets?.length ? d.sets.map((x) => ({ ...emptySet(), ...x })) : [emptySet()],
       note: d.note ?? '',
       swappedFrom: (d.swappedFromId && byId.get(d.swappedFromId)) || null,
     }))).then(setDraft).catch(() => {})
