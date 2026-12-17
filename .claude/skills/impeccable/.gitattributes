@@ -1,0 +1,2 @@
+# cmd.exe parses batch files by byte offset; an LF-only .cmd breaks (upstream rule).
+*.cmd text eol=crlf
