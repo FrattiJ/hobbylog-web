@@ -763,6 +763,6 @@ export async function getWeeklyTarget(): Promise<number> {
 
 export async function setWeeklyTarget(n: number): Promise<void> {
   const userId = await currentUserId()
-  const { error } = await supabase.from('web_profile').update({ workouts_per_week: n }).eq('user_id', userId)
+  const { error } = await supabase.from('web_profile').upsert({ user_id: userId, workouts_per_week: n }, { onConflict: 'user_id' })
   if (error) throw error
 }

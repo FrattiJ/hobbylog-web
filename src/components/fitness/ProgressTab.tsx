@@ -30,13 +30,15 @@ export default function ProgressTab() {
   const [loading, setLoading] = useState(true)
   const [loggingWeight, setLoggingWeight] = useState(false)
   const [target, setTarget] = useState(3)
+  // A choice made before the saved target loads must not be overwritten by it.
+  const targetTouched = useRef(false)
 
   useEffect(() => {
     Promise.all([listExercises(), getProgressTotals(), exercisesWithHistory(), listBodyweight()])
       .then(([e, t, trainedIds, bw]) => { setExercises(e); setTotals(t); setTrained(trainedIds); setBodyweight(bw) })
       .catch(() => {})
       .finally(() => setLoading(false))
-    getWeeklyTarget().then(setTarget).catch(() => {})
+    getWeeklyTarget().then((n) => { if (!targetTouched.current) setTarget(n) }).catch(() => {})
   }, [])
 
   const dates = totals.dates
@@ -49,6 +51,7 @@ export default function ProgressTab() {
   }, [dates])
 
   function changeTarget(n: number) {
+    targetTouched.current = true
     setTarget(n)
     setWeeklyTarget(n).catch(() => {})
   }

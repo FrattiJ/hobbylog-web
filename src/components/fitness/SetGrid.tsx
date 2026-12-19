@@ -2,9 +2,9 @@
 
 import { Trash2, Plus, Trophy, Check } from 'lucide-react'
 import { accentVar, ink } from '@/components/ui/accent'
-import type { Exercise, TrackingType } from '@/types/fitness'
+import type { Exercise, TrackingType, WorkoutSet } from '@/types/fitness'
 import type { DatedSet } from '@/lib/fitness/db'
-import { parseDuration, fmtDuration, prsBrokenBy, PR_LABELS, type PrValue } from '@/lib/fitness/calc'
+import { parseDuration, fmtDuration, prsBrokenBy, personalRecords, PR_LABELS, type PrValue } from '@/lib/fitness/calc'
 import { Input, Button, ACCENT } from './ui'
 
 // A set as it exists while you're typing: strings, so a half-entered "1:3" isn't
@@ -18,6 +18,8 @@ export interface DraftSet {
   warmup: boolean
   /** Ticked off: done, as in Strong or Hevy. Ticking starts the rest timer. */
   done?: boolean
+  /** The fields ticking filled in from last time, cleared again if it is unticked. */
+  autoFilled?: string[]
 }
 
 export function emptySet(): DraftSet {
@@ -82,7 +84,7 @@ const COLUMNS: Record<TrackingType, Column[]> = {
   ],
 }
 
-export default function SetGrid({ exercise, sets, lastSets, records, targets = null, onChange, onDone }: {
+export default function SetGrid({ exercise, sets, lastSets, records, targets = null, onChange, onDone, onUndone }: {
   exercise: Exercise
   sets: DraftSet[]
   // Last session's sets, shown as ghost placeholders so you know what to beat.
@@ -93,6 +95,8 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
   onChange: (sets: DraftSet[]) => void
   /** A set was just ticked off, with any records it broke. */
   onDone?: (broken: PrValue['kind'][]) => void
+  /** A tick was taken back. */
+  onUndone?: () => void
 }) {
   const cols = COLUMNS[exercise.tracking_type]
   // Number fields: wide enough for "1:23:45" and a thumb, no wider. On a
@@ -105,15 +109,32 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
   // Ticking an empty row logs what it shows: last time's numbers, or the
   // routine's target, so repeating a session is one tap a set.
   function tick(s: DraftSet, i: number) {
-    if (s.done) { update(s.key, { done: false }); return }
-    const filled: DraftSet = { ...s, done: true }
+    if (s.done) {
+      const cleared: Partial<DraftSet> = { done: false, autoFilled: [] }
+      for (const k of s.autoFilled ?? []) (cleared as Record<string, string>)[k] = ''
+      update(s.key, cleared)
+      onUndone?.()
+      return
+    }
+    const filled: DraftSet = { ...s, done: true, autoFilled: [] }
     for (const c of cols) {
       if ((s[c.key] as string).trim()) continue
       const shown = c.placeholder(lastSets[i], targets)
-      if (shown && shown !== '—' && shown !== 'mm:ss' && shown !== 'bw') (filled[c.key] as string) = shown
+      if (shown && shown !== '—' && shown !== 'mm:ss' && shown !== 'bw') {
+        (filled[c.key] as string) = shown
+        filled.autoFilled!.push(c.key)
+      }
     }
     update(s.key, filled)
-    if (draftHasData(filled)) onDone?.(prsBrokenBy(exercise.tracking_type, draftToSet(exercise.tracking_type, filled), records))
+    if (!draftHasData(filled)) return
+    // A record means beating the best before today and the best of this
+    // session so far; with no history yet there is nothing to beat.
+    const type = exercise.tracking_type
+    const candidate = draftToSet(type, filled)
+    const sessionBest = personalRecords(exercise,
+      sets.filter((x) => x.done && x.key !== s.key && draftHasData(x)).map((x) => ({ ...draftToSet(type, x), id: x.key }) as WorkoutSet), () => null)
+    const sessionBroken = new Set(prsBrokenBy(type, candidate, sessionBest))
+    onDone?.(records.length === 0 ? [] : prsBrokenBy(type, candidate, records).filter((k) => sessionBroken.has(k)))
   }
 
   return (

@@ -192,7 +192,6 @@ export default function TodayTab() {
     const r = await getRoutine(id)
     if (!r) return
     setRecap(null)
-    setStartedAt(Date.now())
     setRoutineId(r.id)
     setRoutineName(r.name)
     setDraft(await hydrateAll(r.exercises.map((re) => ({
@@ -204,7 +203,6 @@ export default function TodayTab() {
   async function addExercise(e: Exercise) {
     setPicking(false)
     setRecap(null)
-    if (draft.length === 0) setStartedAt(Date.now())
     if (draft.some((d) => d.exercise.id === e.id)) return
     setAllExercises((prev) => (prev.some((x) => x.id === e.id) ? prev : [...prev, e].sort((a, b) => a.name.localeCompare(b.name))))
     // Show the row immediately, then fill in history when it lands.
@@ -306,10 +304,16 @@ export default function TodayTab() {
   }, [startedAt])
   const elapsed = startedAt ? Math.max(0, Math.round((now - startedAt) / 1000)) : 0
 
+  // The clock starts with the first set ticked off, not when the page opens.
   function setDone(name: string, broken: PrValue['kind'][]) {
+    if (!startedAt) { setStartedAt(Date.now()); setNow(Date.now()) }
     rest.start()
     if (broken.length > 0) success(`New record on ${name}: ${broken.map((k) => PR_LABELS[k]).join(', ')}`)
   }
+
+  // Blank duration uses the clock, but only for a session logged today and at
+  // most four hours: a tab left open overnight is not a fourteen-hour workout.
+  const clockMinutes = startedAt && date === isoDay(new Date()) ? Math.min(240, Math.max(1, Math.round(elapsed / 60))) : null
 
   async function save() {
     if (loggedSets.length === 0) { toastError('Log at least one set first'); return }
@@ -320,7 +324,7 @@ export default function TodayTab() {
         routine_name: routineName,
         date,
         // Left blank, the duration is the session clock.
-        duration_minutes: duration.trim() ? Math.round(Number(duration)) || null : startedAt ? Math.max(1, Math.round(elapsed / 60)) : null,
+        duration_minutes: duration.trim() ? Math.round(Number(duration)) || null : clockMinutes,
         notes: notes.trim() || null,
         sets: loggedSets.map(({ d, s }) => ({
           exercise_id: d.exercise.id,
@@ -361,11 +365,11 @@ export default function TodayTab() {
         {recap && <RecapCard recap={recap} onDismiss={() => setRecap(null)} />}
         {/* Today first: the routine for today with one big Start, the rest a tap below. */}
         {todays.length > 0 ? (
-          <section className="card chamfer start-card" aria-labelledby="start-title">
+          <section className="card chamfer start-card" aria-label="Today's workout">
             <p className="label" style={{ margin: 0 }}>{todays.length > 1 ? `${DAY_FULL[todayDow]}: pick one` : `Today, ${DAY_FULL[todayDow]}`}</p>
             {todays.map((r) => (
               <div key={r.id} className="start-row">
-                <h2 id="start-title" className="start-name">{r.name}</h2>
+                <h2 className="start-name">{r.name}</h2>
                 <button type="button" className="btn btn-primary btn-lg" onClick={() => loadRoutine(r.id)}>
                   <Play size={16} aria-hidden="true" /> Start Workout
                 </button>
@@ -412,7 +416,7 @@ export default function TodayTab() {
       <div className="session-bar">
         <div style={{ minWidth: 0 }}>
           <div className="session-name">{routineName ?? 'Freestyle'}</div>
-          <div className="session-meta"><span className="num">{fmtDuration(elapsed)}</span> · {loggedSets.length} {loggedSets.length === 1 ? 'set' : 'sets'}</div>
+          <div className="session-meta">{startedAt ? <span className="num">{fmtDuration(elapsed)}</span> : 'Clock starts at your first set'} · {loggedSets.length} {loggedSets.length === 1 ? 'set' : 'sets'}</div>
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={reset} title="Discard this session"><RotateCcw size={14} aria-hidden="true" /> Discard</button>
         <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={saving || loggedSets.length === 0}>
@@ -484,6 +488,7 @@ export default function TodayTab() {
             targets={d.targets}
             onChange={(sets) => setDraft(draft.map((x, j) => (j === i ? { ...x, sets } : x)))}
             onDone={(broken) => setDone(d.exercise.name, broken)}
+            onUndone={rest.skip}
           />
 
           <div style={{ marginTop: 10, borderTop: '1px solid var(--border-dim)', paddingTop: 9 }}>

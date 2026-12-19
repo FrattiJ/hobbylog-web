@@ -677,3 +677,6 @@ a.figure { transition: var(--t-fast); }
 .rest-left { font-size: 22px; color: var(--text-hi); }
 .rest-actions { margin-left: auto; display: flex; gap: 4px; }
 @media (max-width: 768px) { .rest-timer { bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom) + 10px); } }
+/* Toasts move up while the rest timer holds their spot. */
+body:has(.rest-timer) .toasts { bottom: calc(16px + 76px); }
+@media (max-width: 768px) { body:has(.rest-timer) .toasts { bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom) + 86px); } }
