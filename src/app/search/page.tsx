@@ -11,6 +11,7 @@ import { readParam, readParamOneOf, useUrlParams } from '@/lib/urlState'
 import { HOBBIES } from '@/lib/hobbies'
 import { useProgressive } from '@/lib/useProgressive'
 import ListFooter from '@/components/ListFooter'
+import { accentVar } from '@/components/ui/accent'
 
 const STATUS_OPTIONS: (EntryStatus | 'all')[] = ['all', 'wishlist', 'backlog', 'in_progress', 'completed', 'dropped']
 
@@ -57,31 +58,9 @@ export default function SearchPage() {
       return 0
     })
 
-  function pill(
-    label: string,
-    active: boolean,
-    onClick: () => void,
-    accent = '#a577f2',
-  ) {
+  function pill(label: string, active: boolean, onClick: () => void, accent?: string) {
     return (
-      <button
-        key={label}
-        onClick={onClick}
-        aria-pressed={active}
-        style={{
-          padding: '4px 12px',
-          fontFamily: 'var(--font-body)',
-          fontSize: 12,
-          letterSpacing: '0.05em',
-          background: active ? `${accent}22` : 'transparent',
-          border: `1px solid ${active ? accent : 'var(--border-dim)'}`,
-          borderLeft: active ? `2px solid ${accent}` : '1px solid var(--border-dim)',
-          color: active ? accent : 'var(--text-dim)',
-          cursor: 'pointer',
-          transition: 'var(--t-fast)',
-          whiteSpace: 'nowrap' as const,
-        }}
-      >
+      <button key={label} type="button" className="chip" aria-pressed={active} onClick={onClick} style={accent ? accentVar(accent) : undefined}>
         {label}
       </button>
     )
@@ -89,152 +68,57 @@ export default function SearchPage() {
 
   const paged = useProgressive(filtered.length, [query, hobbyFilter, statusFilter, minRating, sort].join('|'))
 
+  const filterRow = (label: string, children: React.ReactNode, id: string) => (
+    <div className="search-filter">
+      <span className="label" id={id}>{label}</span>
+      <div className="chips scroll" role="group" aria-labelledby={id}>{children}</div>
+    </div>
+  )
+
   return (
-    <div className="page" style={{ maxWidth: 1200, margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 900, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: 0 }}>
-          SEARCH
-        </h1>
+    <div className="page">
+      <div className="page-head"><h1 className="page-title">Search</h1></div>
+
+      <div style={{ position: 'relative', marginBottom: 16 }}>
+        <Search size={18} aria-hidden="true" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)', pointerEvents: 'none' }} />
+        <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search every title you have"
+          autoFocus aria-label="Search titles" autoComplete="off" style={{ paddingLeft: 42, minHeight: 48, fontSize: 16 }} />
       </div>
 
-      {/* Search input */}
-      <div style={{ position: 'relative', marginBottom: 20 }}>
-        <Search
-          size={15}
-          style={{
-            position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)',
-            color: 'var(--text-dim)', pointerEvents: 'none',
-          }}
-        />
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search titles…"
-          autoFocus
-          style={{
-            width: '100%',
-            paddingLeft: 40, paddingRight: 16, paddingTop: 10, paddingBottom: 10,
-            background: 'var(--bg-card)',
-            border: '1px solid var(--border-dim)',
-            borderLeft: '2px solid #a577f2',
-            color: 'var(--text-hi)',
-            fontFamily: 'var(--font-body)',
-            fontSize: 14,
-            letterSpacing: '0.02em',
-            outline: 'none',
-            boxSizing: 'border-box',
-          }}
- aria-label="Search titles" />
-      </div>
-
-      {/* Filters row */}
-      <div style={{
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border-dim)',
-        borderTop: '2px solid #a577f2',
-        padding: '12px 16px',
-        marginBottom: 20,
-        display: 'flex',
-        flexDirection: 'column' as const,
-        gap: 10,
-      }}>
-        {/* Category */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' as const }}>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', width: 64, flexShrink: 0 }}>
-            Category
-          </span>
+      <section className="card" aria-label="Filters" style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20, padding: 16 }}>
+        {filterRow('Hobby', <>
           {pill('All', hobbyFilter === 'all', () => setHobbyFilter('all'))}
-          {enabledHobbies.map((h) =>
-            pill(h.pluralLabel, hobbyFilter === h.id, () => setHobbyFilter(hobbyFilter === h.id ? 'all' : h.id), h.accent)
-          )}
+          {enabledHobbies.map((h) => pill(h.pluralLabel, hobbyFilter === h.id, () => setHobbyFilter(hobbyFilter === h.id ? 'all' : h.id), h.accent))}
+        </>, 'sf-hobby')}
+        {filterRow('Status', STATUS_OPTIONS.map((st) => pill(st === 'all' ? 'All' : STATUS_LABELS[st], statusFilter === st, () => setStatusFilter(st), st === 'all' ? undefined : STATUS_COLORS[st])), 'sf-status')}
+        <div className="search-filter">
+          <label className="label" htmlFor="sf-min">Rated at least</label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input id="sf-min" className="input input-sm input-num" type="number" inputMode="decimal" min={1} max={10} step={0.5}
+              value={minRating} onChange={(e) => setMinRating(e.target.value)} placeholder="Any" style={{ width: 76 }} />
+            {minRating && <button type="button" className="link-btn" onClick={() => setMinRating('')}>Clear</button>}
+          </div>
         </div>
+        {filterRow('Sort', <>
+          {pill('Recent', sort === 'recent', () => setSort('recent'))}
+          {pill('Name', sort === 'name', () => setSort('name'))}
+          {pill('Rating', sort === 'rating', () => setSort('rating'))}
+          {pill('Date Added', sort === 'added', () => setSort('added'))}
+        </>, 'sf-sort')}
+      </section>
 
-        {/* Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' as const }}>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', width: 64, flexShrink: 0 }}>
-            Status
-          </span>
-          {STATUS_OPTIONS.map((s) => {
-            const accent = s === 'all' ? '#a577f2' : STATUS_COLORS[s]
-            const label = s === 'all' ? 'All' : STATUS_LABELS[s]
-            return pill(label, statusFilter === s, () => setStatusFilter(s), accent)
-          })}
-        </div>
-
-        {/* Min rating */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', width: 64, flexShrink: 0 }}>
-            Min Score
-          </span>
-          <input
-            type="number" min={1} max={10} step={0.5}
-            aria-label="Minimum rating"
-            value={minRating}
-            onChange={(e) => setMinRating(e.target.value)}
-            placeholder="—"
-            style={{
-              width: 64,
-              padding: '4px 8px',
-              background: 'var(--bg-base)',
-              border: '1px solid var(--border-dim)',
-              borderLeft: minRating ? '2px solid #d97706' : '1px solid var(--border-dim)',
-              color: 'var(--text-hi)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              letterSpacing: '0.02em',
-              outline: 'none',
-            }}
-          />
-          {minRating && (
-            <button
-              onClick={() => setMinRating('')}
-              style={{
-                fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)',
-                background: 'transparent', border: 'none', cursor: 'pointer', letterSpacing: '0.05em',
-              }}
-            >
-              Clear
-            </button>
-          )}
-        </div>
-
-        {/* Sort */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' as const, borderTop: '1px solid var(--border-dim)', paddingTop: 10, marginTop: 2 }}>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', width: 64, flexShrink: 0 }}>
-            Sort
-          </span>
-          {pill('Recent',     sort === 'recent', () => setSort('recent'))}
-          {pill('Name',       sort === 'name',   () => setSort('name'))}
-          {pill('Rating',     sort === 'rating', () => setSort('rating'),  '#d97706')}
-          {pill('Date Added', sort === 'added',  () => setSort('added'),   '#099bbe')}
-        </div>
-      </div>
-
-      {/* Result count */}
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: 14 }}>
+      <p className="muted" role="status" style={{ fontSize: 14, margin: '0 0 14px' }}>
         {filtered.length} {filtered.length === 1 ? 'entry' : 'entries'} found
       </p>
 
-      {/* Results */}
       {filtered.length === 0 ? (
-        <div style={{
-          padding: '48px 32px', textAlign: 'center',
-          border: '1px solid var(--border-dim)',
-          borderLeft: '3px solid #a577f2',
-          background: 'var(--bg-card)',
-        }}>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: 6 }}>
-            No entries match
-          </p>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 16, color: 'var(--text-hi)', margin: 0 }}>
-            Try different filters or another search term.
-          </p>
+        <div className="empty">
+          <h2 className="empty-title">No entries match</h2>
+          <p>Try other filters or a different search.</p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 12 }}>
-          {filtered.slice(0, paged.shown).map((e, i) => <EntryCard key={e.id} entry={e} index={i} />)}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: 12 }}>
+          {filtered.slice(0, paged.shown).map((e) => <EntryCard key={e.id} entry={e} />)}
         </div>
       )}
       {filtered.length > 0 && (

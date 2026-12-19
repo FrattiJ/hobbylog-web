@@ -8,6 +8,7 @@ import { getAllEntries, ENTRIES_CHANGED_EVENT } from '@/lib/db'
 import { useHobbies } from '@/components/HobbyContext'
 import ShelfWall from '@/components/ShelfWall'
 import HistoryTabs from '@/components/HistoryTabs'
+import { accentVar } from '@/components/ui/accent'
 import { readParamOneOf, useUrlParams } from '@/lib/urlState'
 import { timesFinished } from '@/lib/finishes'
 
@@ -41,28 +42,13 @@ export default function ShelfPage() {
   const shown = hobbyFilter === 'all' ? finished : finished.filter((e) => e.hobby_category === hobbyFilter)
   const total = finishCount(finished)
 
-  const tab = (active: boolean, color: string): React.CSSProperties => ({
-    display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px',
-    fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: active ? 600 : 500,
-    background: active ? `${color}1f` : 'transparent',
-    border: `1px solid ${active ? color : 'var(--border-dim)'}`,
-    color: active ? color : 'var(--text-mid)', cursor: 'pointer', transition: 'var(--t-fast)',
-  })
-  const tabCount: React.CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-dim)' }
-
   return (
     <div className="page">
-      <HistoryTabs />
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-hi)', margin: 0 }}>SHELF</h1>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', margin: '4px 0 0' }}>
-          {entries === null
-            ? 'Loading…'
-            : finished.length === 0
-              ? 'Everything you finish lands here.'
-              : `${total} finished across ${withFinishes.length} ${withFinishes.length === 1 ? 'hobby' : 'hobbies'}`}
-        </p>
-      </div>
+      <HistoryTabs sub={entries === null
+        ? 'Loading…'
+        : finished.length === 0
+          ? 'Everything you finish lands here.'
+          : `${total} finished across ${withFinishes.length} ${withFinishes.length === 1 ? 'hobby' : 'hobbies'}`} />
 
       {entries === null ? (
         <div className="cover-grid" aria-busy="true" aria-label="Loading">
@@ -71,26 +57,22 @@ export default function ShelfPage() {
           ))}
         </div>
       ) : finished.length === 0 ? (
-        <div style={{ padding: '56px 24px', textAlign: 'center', border: '1px dashed var(--border-dim)', background: 'var(--bg-card)' }}>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 18, fontWeight: 600, color: 'var(--text-hi)', margin: '0 0 6px' }}>Your shelf is empty</p>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--text-dim)', margin: 0 }}>
-            Mark something as completed and its cover goes up here, with the date and your rating.
-          </p>
-          <Link href="/dashboard" style={{ display: 'inline-block', marginTop: 20, fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600, color: 'var(--text-hi)' }}>
-            Go to your dashboard
-          </Link>
+        <div className="empty">
+          <h2 className="empty-title">Your shelf is empty</h2>
+          <p>Mark something as completed and its cover goes up here, with the date and your rating.</p>
+          <div className="empty-actions"><Link href="/dashboard" className="btn">Go Home</Link></div>
         </div>
       ) : (
         <>
           {withFinishes.length > 1 && (
-            <div className="tab-row" role="tablist" aria-label="Filter by hobby" style={{ marginBottom: 24 }}>
-              <button role="tab" aria-selected={hobbyFilter === 'all'} onClick={() => setHobbyFilter('all')} style={tab(hobbyFilter === 'all', '#f59e0b')}>
-                All <span style={tabCount}>{total}</span>
+            <div className="chips scroll" role="tablist" aria-label="Filter by hobby" style={{ marginBottom: 24 }}>
+              <button type="button" role="tab" className="chip" aria-selected={hobbyFilter === 'all'} onClick={() => setHobbyFilter('all')}>
+                All <span className="count">{total}</span>
               </button>
               {withFinishes.map(({ hobby, count }) => (
-                <button key={hobby.id} role="tab" aria-selected={hobbyFilter === hobby.id}
-                  onClick={() => setHobbyFilter(hobbyFilter === hobby.id ? 'all' : hobby.id)} style={tab(hobbyFilter === hobby.id, hobby.accent)}>
-                  {hobby.pluralLabel} <span style={tabCount}>{count}</span>
+                <button key={hobby.id} type="button" role="tab" className="chip" aria-selected={hobbyFilter === hobby.id} style={accentVar(hobby.accent)}
+                  onClick={() => setHobbyFilter(hobbyFilter === hobby.id ? 'all' : hobby.id)}>
+                  {hobby.pluralLabel} <span className="count">{count}</span>
                 </button>
               ))}
             </div>

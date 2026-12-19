@@ -11,8 +11,7 @@ import { useToast } from './Toast'
 import { useProgressive } from '@/lib/useProgressive'
 import ListFooter from './ListFooter'
 import { getFriendLists, type HobbyList } from '@/lib/lists'
-
-const GREEN = '#22c55e'
+import { accentVar } from './ui/accent'
 
 function norm(t: string): string { return t.toLowerCase().replace(/[™®©]/g, '').trim() }
 function keyOf(e: Entry): string {
@@ -95,13 +94,8 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
   })
   const paged = useProgressive(display.length, [hobbyF, statusF, sort, String(commonOnly), listF].join('|'))
 
-  const chip = (active: boolean, color: string): React.CSSProperties => ({
-    padding: '5px 12px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em',
-    background: active ? `${color}22` : 'transparent', border: `1px solid ${active ? color : 'var(--border-dim)'}`,
-    borderLeft: active ? `2px solid ${color}` : '1px solid var(--border-dim)', color: active ? color : 'var(--text-dim)', cursor: 'pointer',
-  })
-  const stat = (n: number, label: string, color: string) => (
-    <div><span style={{ fontFamily: 'var(--font-body)', fontSize: 22, fontWeight: 900, color }}>{n}</span><span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em', marginLeft: 6 }}>{label}</span></div>
+  const stat = (n: number, label: string) => (
+    <div key={label}><dt>{label}</dt><dd>{n.toLocaleString()}</dd></div>
   )
 
   if (selected) {
@@ -117,104 +111,109 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
     )
   }
 
+  const review = (e: Entry) => sharedReviewOf(e)
+
   return (
     <div>
-      <button onClick={onBack} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'transparent', border: 'none', color: 'var(--text-dim)', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', cursor: 'pointer', padding: '0 0 16px' }}>
-        <ArrowLeft size={14} /> Back to Friends
+      <button type="button" className="link-btn" onClick={onBack} style={{ marginBottom: 20 }}>
+        <ArrowLeft size={16} aria-hidden="true" /> Friends
       </button>
 
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 18 }}>
-        <div style={{ width: 56, height: 56, borderRadius: '50%', overflow: 'hidden', flexShrink: 0, border: `2px solid ${GREEN}66`, background: 'linear-gradient(135deg, #a577f2, #4f46e5)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <div className="page-head" style={{ alignItems: 'center', justifyContent: 'flex-start', gap: 14 }}>
+        <span className="avatar" aria-hidden="true" style={{ width: 56, height: 56, fontSize: 24 }}>
           {avatarUrl
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={avatarUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" decoding="async" />
-            : <span style={{ fontFamily: 'var(--font-body)', fontSize: 24, fontWeight: 700, color: '#fff' }}>{(username || 'O')[0].toUpperCase()}</span>}
-        </div>
-        <div>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: GREEN, letterSpacing: '0.08em', margin: '0 0 2px' }}>Profile</p>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-hi)', letterSpacing: '0.02em', margin: 0 }}>{username.toUpperCase()}</h1>
-        </div>
+            ? <img src={avatarUrl} alt="" loading="lazy" decoding="async" />
+            : (username || 'O')[0].toUpperCase()}
+        </span>
+        <h1 className="page-title" style={{ textTransform: 'none' }}>{username}</h1>
       </div>
 
-      <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', marginBottom: 20, padding: '14px 18px', background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${GREEN}` }}>
-        {stat(entries.length, 'Tracked', 'var(--text-hi)')}
-        {stat(completed, 'Completed', GREEN)}
-        {stat(inProgress, 'In Progress', '#099bbe')}
-        {stat(backlog, 'Backlog', 'var(--text-mid)')}
-        {stat(commonCount, 'In Common', '#d97706')}
-      </div>
+      <dl className="figures" style={{ marginBottom: 20 }}>
+        {stat(entries.length, 'Tracked')}
+        {stat(completed, 'Completed')}
+        {stat(inProgress, 'In progress')}
+        {stat(backlog, 'Backlog')}
+        {stat(commonCount, 'In common')}
+      </dl>
 
-      {/* Lists they have shared */}
       {lists.length > 0 && (
         <div style={{ marginBottom: 16 }}>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', marginRight: 2 }}>Lists</span>
-            {lists.map((l) => (
-              <button key={l.id} onClick={() => setListF(listF === l.id ? 'all' : l.id)} aria-pressed={listF === l.id} style={chip(listF === l.id, '#ed539f')}>
-                {l.name} ({l.items.filter((it) => entries.some((e) => e.id === it.entry_id)).length})
-              </button>
-            ))}
+          <div className="search-filter">
+            <span className="label" id="fl-lists">Their lists</span>
+            <div className="chips scroll" role="group" aria-labelledby="fl-lists">
+              {lists.map((l) => (
+                <button key={l.id} type="button" className="chip" onClick={() => setListF(listF === l.id ? 'all' : l.id)} aria-pressed={listF === l.id}>
+                  {l.name} <span className="count">{l.items.filter((it) => entries.some((e) => e.id === it.entry_id)).length}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          {openList?.description && (
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', lineHeight: 1.5, margin: '10px 0 0', maxWidth: '70ch' }}>{openList.description}</p>
-          )}
+          {openList?.description && <p style={{ fontSize: 14, color: 'var(--text-mid)', lineHeight: 1.5, margin: '10px 0 0', maxWidth: '70ch' }}>{openList.description}</p>}
         </div>
       )}
 
-      {/* Filters */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 20 }}>
-        <button onClick={() => setHobbyF('all')} style={chip(hobbyF === 'all', GREEN)}>All</button>
-        {hobbiesPresent.map((h) => <button key={h.id} onClick={() => setHobbyF(h.id)} style={chip(hobbyF === h.id, h.accent)}>{h.pluralLabel}</button>)}
-        <span style={{ width: 1, height: 20, background: 'var(--border-dim)', margin: '0 2px' }} />
-        {(['all', 'in_progress', 'completed', 'backlog', 'wishlist'] as const).map((s) => (
-          <button key={s} onClick={() => setStatusF(s)} style={chip(statusF === s, s === 'all' ? GREEN : STATUS_COLORS[s])}>{s === 'all' ? 'Any' : STATUS_LABELS[s]}</button>
-        ))}
-        <span style={{ width: 1, height: 20, background: 'var(--border-dim)', margin: '0 2px' }} />
-        <button onClick={() => setCommonOnly((v) => !v)} style={chip(commonOnly, '#d97706')}>In Common</button>
-        <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}
-          style={{ marginLeft: 'auto', background: 'var(--bg-card)', border: '1px solid var(--border-dim)', color: 'var(--text-mid)', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', padding: '6px 10px', cursor: 'pointer', outline: 'none' }}>
-          <option value="recent">Sort: Recent</option>
-          <option value="rating">Sort: Rating</option>
-          <option value="title">Sort: Title</option>
-        </select>
-      </div>
+      <section className="card" aria-label="Filters" style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20, padding: 16 }}>
+        <div className="search-filter">
+          <span className="label" id="fl-hobby">Hobby</span>
+          <div className="chips scroll" role="group" aria-labelledby="fl-hobby">
+            <button type="button" className="chip" aria-pressed={hobbyF === 'all'} onClick={() => setHobbyF('all')}>All</button>
+            {hobbiesPresent.map((h) => <button key={h.id} type="button" className="chip" aria-pressed={hobbyF === h.id} onClick={() => setHobbyF(h.id)} style={accentVar(h.accent)}>{h.pluralLabel}</button>)}
+          </div>
+        </div>
+        <div className="search-filter">
+          <span className="label" id="fl-status">Status</span>
+          <div className="chips scroll" role="group" aria-labelledby="fl-status">
+            {(['all', 'in_progress', 'completed', 'backlog', 'wishlist'] as const).map((st) => (
+              <button key={st} type="button" className="chip" aria-pressed={statusF === st} onClick={() => setStatusF(st)} style={st === 'all' ? undefined : accentVar(STATUS_COLORS[st])}>{st === 'all' ? 'Any' : STATUS_LABELS[st]}</button>
+            ))}
+            <button type="button" className="chip" aria-pressed={commonOnly} onClick={() => setCommonOnly((v) => !v)}>In Common</button>
+          </div>
+        </div>
+        <div className="search-filter">
+          <label className="label" htmlFor="fl-sort">Sort</label>
+          <select id="fl-sort" className="select select-tool" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+            <option value="recent">Recent</option>
+            <option value="rating">Rating</option>
+            <option value="title">Title</option>
+          </select>
+        </div>
+      </section>
 
-      {loading && <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', letterSpacing: '0.08em' }}>Loading…</p>}
-      {!loading && display.length === 0 && <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)' }}>Nothing matches those filters.</p>}
+      {loading && <p className="muted" style={{ fontSize: 14 }}>Loading…</p>}
+      {!loading && display.length === 0 && <div className="empty"><h2 className="empty-title">Nothing matches</h2><p>Try other filters.</p></div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 12 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: 12 }}>
         {display.slice(0, paged.shown).map((e) => {
           const hobby = HOBBY_MAP[e.hobby_category]
           const mineRating = myRatingFor(e)
           const have = iHave(e)
           return (
-            <div key={e.id} onClick={() => setSelected(e)}
-              role="button" tabIndex={0}
+            <div key={e.id} className="entry-card" style={{ ...accentVar(hobby.accent), cursor: 'pointer' }}
+              onClick={() => setSelected(e)} role="button" tabIndex={0}
               onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); setSelected(e) } }}
-              aria-label={`View ${e.title}`} title="View details"
-              style={{ display: 'flex', gap: 12, padding: 12, background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${hobby.accent}66`, cursor: 'pointer' }}>
-              {e.cover_url
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={e.cover_url} alt="" style={{ width: 46, height: 66, objectFit: 'cover', flexShrink: 0 }} loading="lazy" decoding="async" />
-                : <div style={{ width: 46, height: 66, background: 'var(--bg-base)', flexShrink: 0 }} />}
+              aria-label={`View ${e.title}`}>
+              <div className="entry-card-cover" style={{ width: 46, height: 68 }}>
+                {e.cover_url
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={e.cover_url} alt="" loading="lazy" decoding="async" />
+                  : <span className="ink" aria-hidden="true">{e.title[0]}</span>}
+              </div>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                  <span style={{ flex: 1, fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</span>
+                  <span className="entry-card-title" style={{ flex: 1, marginBottom: 0 }}>{e.title}</span>
                   {have
-                    ? <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#d97706', letterSpacing: '0.05em', border: '1px solid #d9770655', padding: '1px 5px', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3 }}><Check size={9} /> In Log</span>
-                    : <button onClick={(ev) => { ev.stopPropagation(); add(e) }} title="Add to my backlog" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3, fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', color: hobby.accent, background: `${hobby.accent}18`, border: `1px solid ${hobby.accent}66`, padding: '2px 6px', cursor: 'pointer' }} aria-label="Add to my backlog"><Plus size={9} /> Add</button>}
+                    ? <span className="tag" style={{ ...accentVar('#d97706'), height: 22, fontSize: 12, flexShrink: 0 }}><Check size={12} aria-hidden="true" /> In Your Log</span>
+                    : <button type="button" className="btn btn-sm" onClick={(ev) => { ev.stopPropagation(); add(e) }} aria-label={`Add ${e.title} to your backlog`} style={{ minHeight: 28, padding: '0 8px', fontSize: 13 }}><Plus size={13} aria-hidden="true" /> Add</button>}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: STATUS_COLORS[e.status], letterSpacing: '0.02em' }}>{statusLabelFor(HOBBY_MAP[e.hobby_category], e.status)}</span>
-                  {e.rating != null && <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: hobby.accent, display: 'flex', alignItems: 'center', gap: 3 }}><Star size={10} fill={hobby.accent} /> {e.rating}</span>}
-                  {mineRating != null && e.rating != null && (
-                    <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.02em', border: '1px solid var(--border-dim)', padding: '1px 5px' }}>You {mineRating} · Them {e.rating}</span>
-                  )}
-                </div>
-                {sharedReviewOf(e) && (
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.5, margin: '6px 0 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                    &ldquo;{sharedReviewOf(e)}&rdquo;
+                <p className="entry-card-line">
+                  <span className="status" style={accentVar(STATUS_COLORS[e.status])}>{statusLabelFor(HOBBY_MAP[e.hobby_category], e.status)}</span>
+                  {e.rating != null && <span className="ink" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><Star size={12} aria-hidden="true" style={{ fill: 'currentColor' }} /> {e.rating}</span>}
+                  {mineRating != null && e.rating != null && <span>You {mineRating} · Them {e.rating}</span>}
+                </p>
+                {review(e) && (
+                  <p style={{ fontSize: 13, color: 'var(--text-mid)', lineHeight: 1.5, margin: '6px 0 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    &ldquo;{review(e)}&rdquo;
                   </p>
                 )}
               </div>

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Star } from 'lucide-react'
 import StatCard from '@/components/StatCard'
-import { CLIP } from '@/components/MechCard'
 import { Panel } from '@/components/suggestions/ui'
 import ChartCard, { ChartEmpty } from '@/components/stats/ChartCard'
 import Columns from '@/components/stats/Columns'
@@ -20,6 +19,7 @@ import { useHobbies } from '@/components/HobbyContext'
 import { calcHoursWithLogged } from '@/lib/hours'
 import { buildTasteProfile } from '@/lib/taste'
 import HistoryTabs from '@/components/HistoryTabs'
+import { accentVar } from '@/components/ui/accent'
 import { RANGES, ageLabel, libraryStats, periodStats, type Range } from '@/lib/stats'
 import { useChartPalette } from '@/lib/chartColors'
 import { readParamOneOf, useUrlParams } from '@/lib/urlState'
@@ -35,10 +35,6 @@ import { readParamOneOf, useUrlParams } from '@/lib/urlState'
 //
 // Totals that the dashboard already shows (how many entries, how they split by
 // hobby and status) are deliberately not repeated here.
-
-const sectionHeading: React.CSSProperties = {
-  fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 700, color: 'var(--text-hi)', margin: 0,
-}
 
 export default function StatsPage() {
   const { enabledHobbies } = useHobbies()
@@ -78,11 +74,10 @@ export default function StatsPage() {
   const profile = useMemo(() => buildTasteProfile(entries, activityFromLog(sessions)), [entries, sessions])
 
   if (loading) return (
-    <div className="page" style={{ maxWidth: 1200, margin: '0 auto' }} aria-busy="true" aria-label="Loading">
+    <div className="page" aria-busy="true" aria-label="Loading">
+      <HistoryTabs />
       <div className="kpi-row">
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="mech-skeleton" style={{ height: 110, clipPath: CLIP, animationDelay: `${i * 80}ms` }} />
-        ))}
+        {[...Array(4)].map((_, i) => <div key={i} className="mech-skeleton" style={{ height: 110, animationDelay: `${i * 80}ms` }} />)}
       </div>
     </div>
   )
@@ -102,38 +97,28 @@ export default function StatsPage() {
   const pace = profile.pace.hoursPerWeek
 
   if (entries.length === 0) return (
-    <div className="page" style={{ maxWidth: 1200, margin: '0 auto' }}>
+    <div className="page">
       <HistoryTabs />
-      <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-hi)', margin: '0 0 20px' }}>STATS</h1>
-      <div style={{ padding: '56px 24px', textAlign: 'center', border: '1px dashed var(--border-dim)', background: 'var(--bg-card)' }}>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 18, fontWeight: 600, color: 'var(--text-hi)', margin: '0 0 6px' }}>Nothing to count yet</p>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--text-dim)', margin: 0 }}>
-          Add a few entries and log some time against them, and this page fills in.
-        </p>
+      <div className="empty">
+        <h2 className="empty-title">Nothing to count yet</h2>
+        <p>Add a few entries and log some time against them, and this page fills in.</p>
       </div>
     </div>
   )
 
   return (
-    <div className="page" style={{ maxWidth: 1200, margin: '0 auto' }}>
+    <div className="page">
       <HistoryTabs />
-      <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-hi)', margin: '0 0 22px' }}>STATS</h1>
 
       {/* ── Over time ── */}
       <section aria-labelledby="over-time" style={{ marginBottom: 40 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-          <h2 id="over-time" style={sectionHeading}>OVER TIME</h2>
+        <div className="section-head">
+          <h2 id="over-time" className="section-title">Over time</h2>
           {/* One period control, above everything it scopes. */}
-          <div role="group" aria-label="Period" className="tab-row" style={{ margin: 0 }}>
-            {RANGES.map((r) => {
-              const on = range === r.id
-              return (
-                <button key={r.id} onClick={() => setRange(r.id)} aria-pressed={on}
-                  style={{ minHeight: 36, padding: '0 12px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: on ? 600 : 500, background: on ? '#a577f222' : 'transparent', border: `1px solid ${on ? '#a577f2' : 'var(--border-dim)'}`, color: on ? '#a577f2' : 'var(--text-mid)', cursor: 'pointer' }}>
-                  {r.label}
-                </button>
-              )
-            })}
+          <div role="group" aria-label="Period" className="chips">
+            {RANGES.map((r) => (
+              <button key={r.id} type="button" className="chip" onClick={() => setRange(r.id)} aria-pressed={range === r.id}>{r.label}</button>
+            ))}
           </div>
         </div>
 
@@ -155,9 +140,9 @@ export default function StatsPage() {
               ? <ChartEmpty>Nothing with a finish date {inRange}.</ChartEmpty>
               : <Columns data={period.buckets.map((b) => ({ label: b.label, longLabel: b.longLabel, value: b.finished }))} color={colors.finished} noun="finished" />}
             {period.undatedFinishes > 0 && (
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, lineHeight: 1.5, color: 'var(--text-dim)', margin: '12px 0 0' }}>
+              <p className="hint" style={{ marginTop: 12 }}>
                 {period.undatedFinishes.toLocaleString()} completed {period.undatedFinishes === 1 ? 'entry has' : 'entries have'} no finish date, so {period.undatedFinishes === 1 ? 'it is' : 'they are'} not counted here.{' '}
-                <Link href="/shelf" style={{ color: 'var(--text-hi)' }}>Add dates on your Shelf</Link>.
+                <Link href="/shelf" className="link-btn" style={{ fontSize: 13 }}>Add dates on your Shelf</Link>.
               </p>
             )}
           </ChartCard>
@@ -174,7 +159,7 @@ export default function StatsPage() {
           <ChartCard accent={colors.hours} title="Hours logged" sub={`Time from your logged sessions and workouts each ${unit}.`}
             table={{ columns: [unit === 'year' ? 'Year' : 'Month', 'Hours'], rows: period.buckets.map((b) => [b.longLabel, b.hours]) }}>
             {period.hours === 0
-              ? <ChartEmpty>No time logged {inRange}. Use Log Session in the sidebar, or log a workout, and it shows up here.</ChartEmpty>
+              ? <ChartEmpty>No time logged {inRange}. Use Log, or log a workout, and it shows up here.</ChartEmpty>
               : <Columns data={period.buckets.map((b) => ({ label: b.label, longLabel: b.longLabel, value: b.hours }))} color={colors.hours} noun="hours" wholeNumbers={false} />}
           </ChartCard>
 
@@ -189,9 +174,9 @@ export default function StatsPage() {
 
       {/* ── The library as it stands ── */}
       <section aria-labelledby="your-library" style={{ marginBottom: 40 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-          <h2 id="your-library" style={sectionHeading}>YOUR LIBRARY</h2>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)' }}>As it stands today</span>
+        <div className="section-head" style={{ justifyContent: 'flex-start' }}>
+          <h2 id="your-library" className="section-title">Your library</h2>
+          <span className="muted" style={{ fontSize: 14 }}>As it stands today</span>
         </div>
 
         <div className="kpi-row">
@@ -225,7 +210,7 @@ export default function StatsPage() {
               <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {library.oldestBacklog.map(({ entry, days }) => (
                   <li key={entry.id}>
-                    <EntryRow entry={entry} right={<span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', whiteSpace: 'nowrap' }}>{ageLabel(days)}</span>} />
+                    <EntryRow entry={entry} right={<span style={{ fontSize: 14, color: 'var(--text-mid)', whiteSpace: 'nowrap' }}>{ageLabel(days)}</span>} />
                   </li>
                 ))}
               </ol>
@@ -238,7 +223,7 @@ export default function StatsPage() {
                 {topRated.map((entry) => (
                   <li key={entry.id}>
                     <EntryRow entry={entry} right={
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600, color: 'var(--text-hi)' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 15, fontWeight: 600, color: 'var(--text-hi)' }}>
                         <Star size={13} aria-hidden="true" style={{ fill: colors.rating, color: colors.rating }} />
                         <span className="sr-only">Rated </span>{entry.rating}
                       </span>
@@ -260,21 +245,15 @@ export default function StatsPage() {
               ? (hasFriends ? `Your totals beside the average across your ${friendsStats!.user_count} ${friendsStats!.user_count === 1 ? 'friend' : 'friends'}.` : 'Add friends to compare with them.')
               : `Your totals beside the average across ${global.user_count} ${global.user_count === 1 ? 'person' : 'people'} on Hobbylog.`}
             right={
-              <div role="group" aria-label="Compare with" style={{ display: 'flex', gap: 6 }}>
-                {(['everyone', 'friends'] as const).map((t) => {
-                  const on = compareTo === t
-                  return (
-                    <button key={t} onClick={() => setCompareTo(t)} aria-pressed={on}
-                      style={{ minHeight: 34, padding: '0 12px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: on ? 600 : 500, background: on ? '#22c55e22' : 'transparent', border: `1px solid ${on ? '#22c55e' : 'var(--border-dim)'}`, color: on ? '#22c55e' : 'var(--text-mid)', cursor: 'pointer' }}>
-                      {t === 'everyone' ? 'Everyone' : 'Friends'}
-                    </button>
-                  )
-                })}
+              <div role="group" aria-label="Compare with" className="chips">
+                {(['everyone', 'friends'] as const).map((t) => (
+                  <button key={t} type="button" className="chip" onClick={() => setCompareTo(t)} aria-pressed={compareTo === t}>{t === 'everyone' ? 'Everyone' : 'Friends'}</button>
+                ))}
               </div>
             }>
             <span id="compared" className="sr-only">Compared with others</span>
             {compareTo === 'friends' && !hasFriends ? (
-              <ChartEmpty>You have no friends added yet. <Link href="/friends" style={{ color: 'var(--text-hi)' }}>Find people on the Friends page</Link>.</ChartEmpty>
+              <ChartEmpty>You have no friends added yet. <Link href="/friends" className="link-btn" style={{ fontSize: 15 }}>Find people on the Friends page</Link>.</ChartEmpty>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
                 {[
@@ -287,18 +266,18 @@ export default function StatsPage() {
                   return (
                     <div key={m.label}>
                       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, marginBottom: 8 }}>
-                        <span style={{ fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600, color: 'var(--text-hi)' }}>{m.label}</span>
-                        <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)' }}>
+                        <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-hi)' }}>{m.label}</span>
+                        <span style={{ fontSize: 14, color: 'var(--text-mid)' }}>
                           {delta === 0 ? 'Level with the average' : `${fmt(Math.abs(delta))} ${delta > 0 ? 'above' : 'below'} the average`}
                         </span>
                       </div>
                       {[{ who: 'You', v: m.mine, fill: m.color }, { who: 'Average', v: m.avg, fill: 'var(--text-mute)' }].map((row) => (
                         <div key={row.who} style={{ display: 'grid', gridTemplateColumns: '64px minmax(0, 1fr) 72px', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                          <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)' }}>{row.who}</span>
+                          <span style={{ fontSize: 14, color: 'var(--text-mid)' }}>{row.who}</span>
                           <span aria-hidden="true" style={{ display: 'block', height: 10 }}>
                             <span style={{ display: 'block', height: '100%', width: `${Math.max(1.5, (row.v / max) * 100)}%`, background: row.fill, borderRadius: '0 4px 4px 0' }} />
                           </span>
-                          <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: row.who === 'You' ? 600 : 400, color: row.who === 'You' ? 'var(--text-hi)' : 'var(--text-mid)', textAlign: 'right' }}>{fmt(row.v)}</span>
+                          <span style={{ fontSize: 14, fontWeight: row.who === 'You' ? 600 : 400, color: row.who === 'You' ? 'var(--text-hi)' : 'var(--text-mid)', textAlign: 'right' }}>{fmt(row.v)}</span>
                         </div>
                       ))}
                     </div>
@@ -318,16 +297,16 @@ function EntryRow({ entry, right }: { entry: Entry; right: React.ReactNode }) {
   const hobby = HOBBY_MAP[entry.hobby_category]
   return (
     <Link href={`/entry?id=${entry.id}`} className="press"
-      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 0', textDecoration: 'none', color: 'inherit' }}>
-      <span style={{ width: 30, height: 44, flexShrink: 0, background: 'var(--bg-base)', border: '1px solid var(--border-dim)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 0', textDecoration: 'none', color: 'inherit', ...accentVar(hobby?.accent ?? '#a577f2') }}>
+      <span style={{ width: 30, height: 44, flexShrink: 0, background: 'var(--bg-base)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         {entry.cover_url
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={entry.cover_url} alt="" width={30} height={44} loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          : <span aria-hidden="true" style={{ fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 700, color: hobby?.accent }}>{entry.title[0]}</span>}
+          : <span aria-hidden="true" className="ink" style={{ fontSize: 14, fontWeight: 700 }}>{entry.title[0]}</span>}
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 500, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.title}</span>
-        <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)' }}>{hobby?.label}</span>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 500, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.title}</span>
+        <span className="muted" style={{ display: 'block', fontSize: 13 }}>{hobby?.label}</span>
       </span>
       {right}
     </Link>

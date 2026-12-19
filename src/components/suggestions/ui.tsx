@@ -1,9 +1,10 @@
 'use client'
 
-import { CLIP } from '@/components/MechCard'
+import { ChevronRight } from 'lucide-react'
+import { accentVar } from '@/components/ui/accent'
 
-// Shared chrome for the suggestions page, in the same mech / blueprint language
-// as the rest of the app: clipped panels, corner notch, mono labels.
+// Shared pieces for the suggestions and stats pages, built on the app's card,
+// tag, button and bar classes.
 
 export function Panel({ accent, title, sub, right, children, style }: {
   accent: string
@@ -14,48 +15,26 @@ export function Panel({ accent, title, sub, right, children, style }: {
   style?: React.CSSProperties
 }) {
   return (
-    // A flex column so the inner card fills the frame: in a grid row the frame
-    // stretches to its tallest neighbour, and a card that did not follow left a
-    // block of the accent colour showing underneath it.
-    <div style={{ padding: '1px', clipPath: CLIP, background: `${accent}55`, display: 'flex', flexDirection: 'column', ...style }}>
-      <div style={{ background: 'var(--bg-card)', clipPath: CLIP, padding: 20, position: 'relative', flex: 1, minWidth: 0 }}>
-        <div style={{ position: 'absolute', top: 0, left: 0, width: 14, height: 14, background: accent, clipPath: 'polygon(0 0, 100% 0, 0 100%)', zIndex: 2 }} />
-        {(title || right) && (
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: sub ? 14 : 16 }}>
-            <div>
-              {title && (
-                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-hi)', margin: 0, letterSpacing: '0.05em' }}>
-                  {title}
-                </h2>
-              )}
-              {sub && (
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', margin: '6px 0 0', lineHeight: 1.5, maxWidth: '70ch' }}>
-                  {sub}
-                </p>
-              )}
-            </div>
-            {right}
+    <section className="card" style={{ display: 'flex', flexDirection: 'column', ...accentVar(accent), ...style }}>
+      {(title || right) && (
+        <div className="card-head" style={{ alignItems: 'flex-start', marginBottom: 16 }}>
+          <div style={{ minWidth: 0 }}>
+            {title && <h2 className="card-title">{title}</h2>}
+            {sub && <p className="hint" style={{ marginTop: 4, maxWidth: '70ch' }}>{sub}</p>}
           </div>
-        )}
-        {children}
-      </div>
-    </div>
-  )
-}
-
-export function Tag({ children, color = 'var(--text-dim)' }: { children: React.ReactNode; color?: string }) {
-  return (
-    <span style={{
-      fontFamily: 'var(--font-body)', fontSize: 12.5, fontWeight: 500, padding: '2px 7px',
-      background: `${color}18`, color, border: `1px solid ${color}44`,
-      whiteSpace: 'nowrap',
-    }}>
+          {right}
+        </div>
+      )}
       {children}
-    </span>
+    </section>
   )
 }
 
-export function Btn({ children, onClick, color = 'var(--text-dim)', disabled, filled }: {
+export function Tag({ children, color = '#8691a1' }: { children: React.ReactNode; color?: string }) {
+  return <span className="tag" style={accentVar(color === 'var(--text-dim)' ? '#8691a1' : color)}>{children}</span>
+}
+
+export function Btn({ children, onClick, color, disabled, filled }: {
   children: React.ReactNode
   onClick?: () => void
   color?: string
@@ -63,27 +42,21 @@ export function Btn({ children, onClick, color = 'var(--text-dim)', disabled, fi
   filled?: boolean
 }) {
   return (
-    <button onClick={onClick} disabled={disabled}
-      style={{
-        minHeight: 36, padding: '0 14px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, background: filled ? `${color}22` : 'transparent',
-        border: `1px solid ${disabled ? 'var(--border-dim)' : color}`,
-        color: disabled ? 'var(--text-mute)' : color === 'var(--text-dim)' ? 'var(--text-mid)' : color,
-        cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1,
-        transition: 'var(--t-fast)', whiteSpace: 'nowrap',
-      }}>
+    <button type="button" className={filled ? 'btn btn-accent' : 'btn'} onClick={onClick} disabled={disabled}
+      style={filled && color ? accentVar(color) : undefined}>
       {children}
     </button>
   )
 }
 
-/** The horizontal "why" list under every suggestion. */
-export function Reasons({ items, accent }: { items: string[]; accent: string }) {
+/** The "why" list under every suggestion. */
+export function Reasons({ items }: { items: string[]; accent?: string }) {
   if (items.length === 0) return null
   return (
     <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
       {items.map((r, i) => (
-        <li key={i} style={{ display: 'flex', gap: 8, fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', lineHeight: 1.45 }}>
-          <span aria-hidden="true" style={{ color: accent, flexShrink: 0 }}>›</span>
+        <li key={i} style={{ display: 'flex', gap: 6, fontSize: 14, color: 'var(--text-mid)', lineHeight: 1.45 }}>
+          <ChevronRight size={14} aria-hidden="true" className="ink" style={{ flexShrink: 0, marginTop: 3 }} />
           <span>{r}</span>
         </li>
       ))}
@@ -95,39 +68,33 @@ export function Reasons({ items, accent }: { items: string[]; accent: string }) 
 export function ScoreBar({ score, accent }: { score: number; accent: string }) {
   const pct = Math.round(score * 100)
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 260 }} title="How strongly your own history points at this one, out of 100">
-      <span style={{ fontFamily: 'var(--font-body)', fontSize: 12.5, color: 'var(--text-dim)' }}>Match</span>
-      <div aria-hidden="true" style={{ flex: 1, height: 4, background: 'var(--bg-card)', border: '1px solid var(--border-dim)' }}>
-        <div style={{ height: '100%', width: `${pct}%`, background: accent, transition: 'width 0.4s ease' }} />
-      </div>
-      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 13, color: 'var(--text-mid)', minWidth: 22, textAlign: 'right' }}>{pct}</span>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: 260, ...accentVar(accent) }} title="How strongly your own history points at this one, out of 100">
+      <span className="muted small">Match</span>
+      <div className="bar" aria-hidden="true" style={{ flex: 1, height: 4 }}><span style={{ width: `${pct}%` }} /></div>
+      <span className="num" style={{ fontSize: 13, color: 'var(--text-mid)', minWidth: 22, textAlign: 'right' }}>{pct}</span>
     </div>
   )
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--text-dim)', textAlign: 'center', padding: '28px 12px', margin: 0, lineHeight: 1.6 }}>
-      {children}
-    </p>
-  )
+  return <p style={{ fontSize: 15, color: 'var(--text-dim)', textAlign: 'center', padding: '28px 12px', margin: 0, lineHeight: 1.6 }}>{children}</p>
 }
 
 export function Cover({ url, title, accent, size = 'md', rank }: { url: string | null; title: string; accent: string; size?: 'sm' | 'md'; rank?: number }) {
   const w = size === 'sm' ? 56 : 72
   const h = size === 'sm' ? 84 : 108
   return (
-    <div style={{ width: w, height: h, flexShrink: 0, background: 'var(--bg-card)', border: `1px solid ${accent}55`, overflow: 'hidden', position: 'relative' }}>
+    <div style={{ width: w, height: h, flexShrink: 0, background: 'var(--bg-base)', overflow: 'hidden', position: 'relative', ...accentVar(accent) }}>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="" width={w} height={h} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" decoding="async" />
       ) : (
-        <div aria-hidden="true" style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 900, color: accent }}>
+        <div aria-hidden="true" className="ink" style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 700 }}>
           {title[0]}
         </div>
       )}
       {rank != null && (
-        <span style={{ position: 'absolute', top: 0, left: 0, minWidth: 22, padding: '1px 5px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 13, color: '#fbbf24', background: 'rgba(8,10,14,0.85)', borderRight: '1px solid #d9770688', borderBottom: '1px solid #d9770688' }}>
+        <span className="cover-badge" style={{ top: 0, left: 0 }}>
           <span className="sr-only">Number </span>{rank}
         </span>
       )}
@@ -150,13 +117,11 @@ export function Suggestion({ accent, cover, title, tags, children, actions }: {
   actions: React.ReactNode
 }) {
   return (
-    <article className="sg-card" style={{ borderLeftColor: accent }}>
+    <article className="sg-card" style={accentVar(accent)}>
       <div className="sg-cover">{cover}</div>
       <div className="sg-head">
-        <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 16, fontWeight: 700, letterSpacing: 0, lineHeight: 1.3, color: 'var(--text-hi)', margin: '0 0 7px', overflowWrap: 'anywhere' }}>
-          {title}
-        </h3>
-        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>{tags}</div>
+        <h3 style={{ fontSize: 16, fontWeight: 600, letterSpacing: 0, lineHeight: 1.3, color: 'var(--text-hi)', margin: '0 0 7px', overflowWrap: 'anywhere' }}>{title}</h3>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{tags}</div>
       </div>
       {children && <div className="sg-detail">{children}</div>}
       <div className="sg-actions">{actions}</div>

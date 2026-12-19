@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { UserPlus, Check, X, Users, Undo2 } from 'lucide-react'
+import { UserPlus, Check, X, Users, Undo2, Star } from 'lucide-react'
 import Link from 'next/link'
 import {
   searchUsers, discoverUsers, sendFriendRequest, listFriends, listIncomingRequests,
@@ -13,8 +13,7 @@ import { HOBBY_MAP, statusLabelFor } from '@/lib/hobbies'
 import type { Entry } from '@/types/database'
 import FriendLibrary from '@/components/FriendLibrary'
 import { useConfirm } from '@/components/ConfirmDialog'
-
-const GREEN = '#22c55e'
+import { accentVar } from '@/components/ui/accent'
 
 function activityVerb(e: Entry): string {
   if (e.status === 'completed') return 'finished'
@@ -39,12 +38,12 @@ function timeAgo(iso: string): string {
 
 function Avatar({ url, name, size = 30 }: { url: string | null; name: string; size?: number }) {
   return (
-    <div style={{ width: size, height: size, borderRadius: '50%', overflow: 'hidden', flexShrink: 0, background: 'linear-gradient(135deg, #a577f2, #4f46e5)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #a577f255' }}>
+    <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.45 }}>
       {url
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" decoding="async" />
-        : <span style={{ fontFamily: 'var(--font-body)', fontSize: size * 0.45, fontWeight: 700, color: '#fff' }}>{(name || 'O')[0].toUpperCase()}</span>}
-    </div>
+        ? <img src={url} alt="" loading="lazy" decoding="async" />
+        : (name || 'O')[0].toUpperCase()}
+    </span>
   )
 }
 
@@ -140,164 +139,148 @@ export default function FriendsPage() {
 
   if (selected) {
     return (
-      <div className="page" style={{ maxWidth: 960, margin: '0 auto' }}>
+      <div className="page medium">
         <FriendLibrary friendId={selected.id} username={selected.username} avatarUrl={selected.avatar_url} initialEntryId={selected.entryId} onBack={() => setSelected(null)} />
       </div>
     )
   }
 
-  const card: React.CSSProperties = { background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${GREEN}`, padding: 20, marginBottom: 16 }
-  const h2: React.CSSProperties = { fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: '0 0 12px' }
-  const row: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '9px 0', borderBottom: '1px solid var(--border-dim)' }
-  const nameStyle: React.CSSProperties = { fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-hi)', letterSpacing: '0.02em' }
-  const smallBtn = (color: string): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', color, background: `${color}18`, border: `1px solid ${color}66`, cursor: 'pointer' })
-  const subLabel: React.CSSProperties = { fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 6px' }
+  const person = (key: string, url: string | null, name: string, actions: React.ReactNode, muted = false) => (
+    <li key={key} className="friend-row">
+      <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <Avatar url={url} name={name} />
+        <span style={{ fontSize: 15, fontWeight: 500, color: muted ? 'var(--text-mid)' : 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+      </span>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>{actions}</span>
+    </li>
+  )
 
   return (
-    <div className="page" style={{ maxWidth: 760, margin: '0 auto' }}>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 900, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: 0 }}>FRIENDS</h1>
-      </div>
+    <div className="page narrow">
+      <div className="page-head"><h1 className="page-title">Friends</h1></div>
 
-      {/* Your handle — friends search by this exact username */}
-      <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${GREEN}`, padding: '14px 18px', marginBottom: 16 }}>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 4px' }}>Friends find you as</p>
+      {/* Your handle: friends search by this exact username */}
+      <section className="card" aria-labelledby="handle-title" style={{ marginBottom: 16 }}>
+        <h2 id="handle-title" className="label" style={{ margin: '0 0 4px' }}>Friends find you as</h2>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 20, fontWeight: 800, color: GREEN, letterSpacing: '0.02em' }}>{myHandle || '—'}</span>
-          <Link href="/settings" style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>change in Settings →</Link>
+          <span style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-hi)' }}>{myHandle || 'No username yet'}</span>
+          <Link href="/settings" className="link-btn">Change it in Settings</Link>
         </div>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: '8px 0 0', lineHeight: 1.6 }}>
-          Share that handle so friends can find you — pick a memorable one. You can also browse everyone on Hobbylog below. You only see someone&apos;s logs once you&apos;re friends.
+        <p className="hint" style={{ marginTop: 8 }}>
+          Share that name so friends can find you, or browse everyone on Hobbylog below. You only see someone&apos;s library once you are friends.
         </p>
-      </div>
+      </section>
 
-      {/* Find people */}
-      <div style={card}>
-        <h2 style={h2}>FIND PEOPLE</h2>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by username, or browse below…" spellCheck={false}
-          style={{ width: '100%', boxSizing: 'border-box', background: 'var(--bg-base)', border: '1px solid var(--border-dim)', borderLeft: `2px solid ${GREEN}66`, padding: '9px 12px', color: 'var(--text-hi)', fontSize: 14, fontFamily: 'var(--font-body)', outline: 'none' }} aria-label="Search by username, or browse below" />
-        {msg && <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#f59e0b', margin: '10px 0 0' }}>{msg}</p>}
-        <div style={{ marginTop: 10 }}>
-          {searching && results.length === 0 && <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>Searching…</p>}
-          {!searching && browsing && results.length === 0 && (
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>No one by that name.</p>
-          )}
-          {shown.length > 0 && (
-            <p style={{ ...subLabel, marginTop: 4 }}>{browsing ? 'Results' : 'On Hobbylog'}</p>
-          )}
-          {shown.map((u) => {
-            const already = knownIds.has(u.user_id) || requested.has(u.user_id)
-            return (
-              <div key={u.user_id} style={row}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <Avatar url={u.avatar_url} name={u.username} />
-                  <span style={nameStyle}>{u.username}</span>
-                </div>
-                {already
-                  ? <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em' }}>{friends.some((f) => f.user_id === u.user_id) ? 'Friends' : 'Pending'}</span>
-                  : <button onClick={() => add(u)} style={smallBtn(GREEN)}><UserPlus size={12} /> Add</button>}
-              </div>
-            )
-          })}
+      <section className="card" aria-labelledby="find-title" style={{ marginBottom: 16 }}>
+        <h2 id="find-title" className="card-title" style={{ marginBottom: 12 }}>Find people</h2>
+        <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by username, or browse below" spellCheck={false}
+          aria-label="Search by username, or browse below" autoComplete="off" />
+        {msg && <p role="alert" style={{ fontSize: 14, color: 'var(--danger)', margin: '10px 0 0' }}>{msg}</p>}
+        <div style={{ marginTop: 12 }}>
+          {searching && results.length === 0 && <p className="hint">Searching…</p>}
+          {!searching && browsing && results.length === 0 && <p className="hint">No one by that name.</p>}
+          {shown.length > 0 && <p className="label" style={{ margin: '4px 0 2px' }}>{browsing ? 'Results' : 'On Hobbylog'}</p>}
+          <ul className="friend-list">
+            {shown.map((u) => {
+              const already = knownIds.has(u.user_id) || requested.has(u.user_id)
+              return person(u.user_id, u.avatar_url, u.username, already
+                ? <span className="muted small">{friends.some((f) => f.user_id === u.user_id) ? 'Friends' : 'Pending'}</span>
+                : <button type="button" className="btn btn-sm" onClick={() => add(u)}><UserPlus size={14} aria-hidden="true" /> Add</button>)
+            })}
+          </ul>
         </div>
-      </div>
+      </section>
 
-      {/* Your network — friends + requests combined */}
-      <div style={card}>
-        <h2 style={h2}>YOUR FRIENDS <span style={{ color: GREEN }}>({friends.length})</span></h2>
+      <section className="card" aria-labelledby="friends-title" style={{ marginBottom: 16 }}>
+        <h2 id="friends-title" className="card-title" style={{ marginBottom: 12 }}>Your friends <span className="muted num" style={{ fontWeight: 400 }}>{friends.length}</span></h2>
 
-        {/* Incoming requests */}
         {incoming.length > 0 && (
           <div style={{ marginBottom: 16 }}>
-            <p style={subLabel}>Friend Requests <span style={{ color: '#099bbe' }}>({incoming.length})</span></p>
-            {incoming.map((r) => (
-              <div key={r.id} style={row}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <Avatar url={r.avatar_url} name={r.username} />
-                  <span style={nameStyle}>{r.username}</span>
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button onClick={() => respond(r.id, true)} style={smallBtn(GREEN)}><Check size={12} /> Accept</button>
-                  <button onClick={() => respond(r.id, false)} style={smallBtn('#f15959')}><X size={12} /> Decline</button>
-                </div>
-              </div>
-            ))}
+            <p className="label" style={{ margin: '0 0 2px' }}>Friend requests ({incoming.length})</p>
+            <ul className="friend-list">
+              {incoming.map((r) => person(r.id, r.avatar_url, r.username, (
+                <>
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => respond(r.id, true)}><Check size={14} aria-hidden="true" /> Accept</button>
+                  <button type="button" className="btn btn-sm" onClick={() => respond(r.id, false)}><X size={14} aria-hidden="true" /> Decline</button>
+                </>
+              )))}
+            </ul>
           </div>
         )}
 
-        {/* Friends */}
-        {friends.length === 0
-          ? <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 8 }}><Users size={14} /> No friends yet — search a username above to send a request.</p>
-          : friends.map((f) => (
-            <div key={f.id} style={row}>
-              <button onClick={() => setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url })}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, background: 'transparent', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left' }}>
-                <Avatar url={f.avatar_url} name={f.username} />
-                <span style={nameStyle}>{f.username}</span>
-              </button>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url })} style={smallBtn('#099bbe')}>View Logs</button>
-                <button onClick={() => unfriend(f.id, f.username)} style={smallBtn('#f15959')}>Remove</button>
-              </div>
-            </div>
-          ))}
+        {friends.length === 0 ? (
+          <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Users size={16} aria-hidden="true" /> No friends yet. Search a username above to send a request.</p>
+        ) : (
+          <ul className="friend-list">
+            {friends.map((f) => (
+              <li key={f.id} className="friend-row">
+                <button type="button" onClick={() => setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url })}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left', font: 'inherit' }}>
+                  <Avatar url={f.avatar_url} name={f.username} />
+                  <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-hi)' }}>{f.username}</span>
+                </button>
+                <span style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                  <button type="button" className="btn btn-sm" onClick={() => setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url })}>View Library</button>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => unfriend(f.id, f.username)}>Remove</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
 
-        {/* Sent requests */}
         {outgoing.length > 0 && (
           <div style={{ marginTop: 16 }}>
-            <p style={subLabel}>Sent Requests</p>
-            {outgoing.map((r) => (
-              <div key={r.id} style={row}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                  <Avatar url={r.avatar_url} name={r.username} />
-                  <span style={{ ...nameStyle, color: 'var(--text-mid)' }}>{r.username}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em' }}>Pending</span>
-                  <button onClick={() => unsend(r)} style={smallBtn('#f59e0b')} title="Take this request back" aria-label="Take this request back">
-                    <Undo2 size={12} /> Unsend
+            <p className="label" style={{ margin: '0 0 2px' }}>Sent requests</p>
+            <ul className="friend-list">
+              {outgoing.map((r) => person(r.id, r.avatar_url, r.username, (
+                <>
+                  <span className="muted small">Pending</span>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => unsend(r)} title="Take this request back" aria-label="Take this request back">
+                    <Undo2 size={14} aria-hidden="true" /> Unsend
                   </button>
-                </div>
-              </div>
-            ))}
+                </>
+              ), true))}
+            </ul>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Recent activity feed */}
       {feed.length > 0 && (
-        <div style={card}>
-          <h2 style={h2}>RECENT ACTIVITY</h2>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {feed.map(({ entry: e, friend: f }, i) => {
+        <section className="card" aria-labelledby="feed-title">
+          <h2 id="feed-title" className="card-title" style={{ marginBottom: 6 }}>Recent activity</h2>
+          <ul className="friend-list">
+            {feed.map(({ entry: e, friend: f }) => {
               const hobby = HOBBY_MAP[e.hobby_category]
               return (
-                <button key={`${e.id}-${f.user_id}`} onClick={() => setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url, entryId: e.id })}
-                  style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '11px 0', borderBottom: i < feed.length - 1 ? '1px solid var(--border-dim)' : 'none', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left', width: '100%' }}>
-                  <Avatar url={f.avatar_url} name={f.username} size={34} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-mid)', lineHeight: 1.4 }}>
-                      <span style={{ color: GREEN, fontWeight: 700 }}>{f.username}</span> {activityVerb(e)}
-                      <span style={{ color: 'var(--text-dim)' }}> · {timeAgo(e.updated_at)}</span>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 5 }}>
-                      {e.cover_url
-                        // eslint-disable-next-line @next/next/no-img-element
-                        ? <img src={e.cover_url} alt="" style={{ width: 26, height: 38, objectFit: 'cover', flexShrink: 0 }} loading="lazy" decoding="async" />
-                        : <div style={{ width: 26, height: 38, background: 'var(--bg-base)', flexShrink: 0 }} />}
-                      <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</span>
-                      <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', flexShrink: 0 }}>{statusLabelFor(HOBBY_MAP[e.hobby_category as keyof typeof HOBBY_MAP], e.status)}</span>
-                      {e.hobby_category === 'games' && e.status === 'in_progress' && (e.progress_current ?? 0) > 0 && (
-                        <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', flexShrink: 0 }}>· {e.progress_current}h</span>
-                      )}
-                      {e.status === 'completed' && e.rating != null && <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: hobby.accent, flexShrink: 0 }}>★ {e.rating}</span>}
-                    </div>
-                  </div>
-                </button>
+                <li key={`${e.id}-${f.user_id}`}>
+                  <button type="button" className="feed-item" onClick={() => setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url, entryId: e.id })} style={accentVar(hobby.accent)}>
+                    <Avatar url={f.avatar_url} name={f.username} size={34} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 14, color: 'var(--text-mid)', lineHeight: 1.4 }}>
+                        <strong style={{ color: 'var(--text-hi)', fontWeight: 600 }}>{f.username}</strong> {activityVerb(e)}
+                        <span className="muted"> · {timeAgo(e.updated_at)}</span>
+                      </span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                        {e.cover_url
+                          // eslint-disable-next-line @next/next/no-img-element
+                          ? <img src={e.cover_url} alt="" width={26} height={38} style={{ width: 26, height: 38, objectFit: 'cover', flexShrink: 0 }} loading="lazy" decoding="async" />
+                          : <span style={{ width: 26, height: 38, background: 'var(--bg-base)', flexShrink: 0 }} />}
+                        <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</span>
+                        <span className="muted small" style={{ flexShrink: 0 }}>{statusLabelFor(HOBBY_MAP[e.hobby_category as keyof typeof HOBBY_MAP], e.status)}</span>
+                        {e.hobby_category === 'games' && e.status === 'in_progress' && (e.progress_current ?? 0) > 0 && (
+                          <span className="muted small" style={{ flexShrink: 0 }}>· {e.progress_current}h</span>
+                        )}
+                        {e.status === 'completed' && e.rating != null && (
+                          <span className="ink small" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}><Star size={12} aria-hidden="true" style={{ fill: 'currentColor' }} /> {e.rating}</span>
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                </li>
               )
             })}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
     </div>
   )
