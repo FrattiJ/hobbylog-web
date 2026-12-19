@@ -19,6 +19,7 @@ import FriendLibrary from '@/components/FriendLibrary'
 import { useConfirm } from '@/components/ConfirmDialog'
 import { useToast } from '@/components/Toast'
 import { accentVar } from '@/components/ui/accent'
+import Avatar from '@/components/ui/Avatar'
 
 type Tab = 'feed' | 'friends' | 'find'
 const TABS: Tab[] = ['feed', 'friends', 'find']
@@ -52,17 +53,6 @@ function timeAgo(iso: string): string {
   const d = h / 24; if (d < 7) return `${Math.floor(d)}d ago`
   const w = d / 7; if (w < 5) return `${Math.floor(w)}w ago`
   return new Date(iso).toLocaleDateString()
-}
-
-function Avatar({ url, name, size = 36 }: { url: string | null; name: string; size?: number }) {
-  return (
-    <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.42 }}>
-      {url
-        // eslint-disable-next-line @next/next/no-img-element
-        ? <img src={url} alt="" loading="lazy" decoding="async" />
-        : (name || '?')[0].toUpperCase()}
-    </span>
-  )
 }
 
 function matchLine(m: TasteMatch | undefined): string {

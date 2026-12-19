@@ -16,6 +16,7 @@ import TimeWindowsPanel from '@/components/TimeWindowsPanel'
 import ReadingPacePanel from '@/components/ReadingPacePanel'
 import NewPasswordForm from '@/components/NewPasswordForm'
 import { useConfirm } from '@/components/ConfirmDialog'
+import Avatar from '@/components/ui/Avatar'
 
 export default function SettingsPage() {
   const { enabledIds, setEnabledIds } = useHobbies()
@@ -131,12 +132,7 @@ export default function SettingsPage() {
           <h2 id="set-account" className="card-title">Account</h2>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, margin: '16px 0 18px' }}>
-            <span className="avatar" aria-hidden="true" style={{ width: 64, height: 64, fontSize: 26 }}>
-              {avatar
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={avatar} alt="" loading="lazy" decoding="async" />
-                : (username || email || 'O')[0]?.toUpperCase()}
-            </span>
+            <Avatar url={avatar} name={username || email} size={64} />
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
               <input ref={avatarRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) pickAvatar(f) }} />
               <button type="button" className="btn btn-sm" onClick={() => avatarRef.current?.click()}>

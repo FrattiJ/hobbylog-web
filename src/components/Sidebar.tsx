@@ -10,6 +10,7 @@ import { useHobbies } from './HobbyContext'
 import { useQuickActions } from './QuickActions'
 import { accentVar } from './ui/accent'
 import Logo from './Logo'
+import Avatar from './ui/Avatar'
 
 /** The path without a trailing slash, so /games/ and /games match. */
 export function cleanPath(pathname: string): string {
@@ -97,12 +98,7 @@ export default function Sidebar({ profile, open, onNavigate }: {
 
       <div className="sidebar-foot">
         <Link href="/settings" className="profile-link" aria-current={cleanPath(pathname) === '/settings' ? 'page' : undefined}>
-          <span className="avatar" aria-hidden="true">
-            {profile?.avatar_url
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={profile.avatar_url} alt="" loading="lazy" decoding="async" />
-              : name[0].toUpperCase()}
-          </span>
+          <Avatar url={profile?.avatar_url} name={name} />
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
             <span style={{ display: 'block', fontSize: 13, color: 'var(--text-dim)' }}>Settings</span>

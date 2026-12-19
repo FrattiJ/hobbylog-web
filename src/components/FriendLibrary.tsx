@@ -13,6 +13,7 @@ import { useProgressive } from '@/lib/useProgressive'
 import ListFooter from './ListFooter'
 import { getFriendLists, type HobbyList } from '@/lib/lists'
 import { accentVar } from './ui/accent'
+import Avatar from './ui/Avatar'
 
 const keyOf = titleKey
 
@@ -119,12 +120,7 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
       </button>
 
       <div className="page-head" style={{ alignItems: 'center', justifyContent: 'flex-start', gap: 14 }}>
-        <span className="avatar" aria-hidden="true" style={{ width: 56, height: 56, fontSize: 24 }}>
-          {avatarUrl
-            // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={avatarUrl} alt="" loading="lazy" decoding="async" />
-            : (username || 'O')[0].toUpperCase()}
-        </span>
+        <Avatar url={avatarUrl} name={username} size={56} />
         <h1 className="page-title" style={{ textTransform: 'none' }}>{username}</h1>
       </div>
 
