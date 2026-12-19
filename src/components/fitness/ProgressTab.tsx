@@ -18,6 +18,7 @@ import GoalsPanel from './GoalsPanel'
 import { Select, Label, Rule, Empty, Button, ACCENT } from './ui'
 import { WeighInModal } from './WeighIn'
 import { formatDay } from '@/lib/format'
+import { useToast } from '../Toast'
 
 export default function ProgressTab() {
   const [exercises, setExercises] = useState<Exercise[]>([])
@@ -29,6 +30,7 @@ export default function ProgressTab() {
   const [bodyweight, setBodyweight] = useState<BodyweightPoint[]>([])
   const [loading, setLoading] = useState(true)
   const [loggingWeight, setLoggingWeight] = useState(false)
+  const { error: toastError } = useToast()
   const [target, setTarget] = useState(3)
   // A choice made before the saved target loads must not be overwritten by it.
   const targetTouched = useRef(false)
@@ -53,7 +55,7 @@ export default function ProgressTab() {
   function changeTarget(n: number) {
     targetTouched.current = true
     setTarget(n)
-    setWeeklyTarget(n).catch(() => {})
+    setWeeklyTarget(n).catch(() => toastError('Could not save your weekly target. Try again.'))
   }
 
   // Under an hour of logging, hours would just read "0" -- show the minutes

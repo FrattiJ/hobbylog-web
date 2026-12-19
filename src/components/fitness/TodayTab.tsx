@@ -296,7 +296,6 @@ export default function TodayTab() {
   const swapTarget = swapping ? draft.find((d) => d.exercise.id === swapping) ?? null : null
   const inSession = useMemo(() => new Set(draft.map((d) => d.exercise.id)), [draft])
 
-  // The session clock ticks once a second while a workout is open.
   useEffect(() => {
     if (!startedAt) return
     const t = setInterval(() => setNow(Date.now()), 1000)
@@ -323,7 +322,6 @@ export default function TodayTab() {
         routine_id: routineId,
         routine_name: routineName,
         date,
-        // Left blank, the duration is the session clock.
         duration_minutes: duration.trim() ? Math.round(Number(duration)) || null : clockMinutes,
         notes: notes.trim() || null,
         sets: loggedSets.map(({ d, s }) => ({
