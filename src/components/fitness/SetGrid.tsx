@@ -1,6 +1,7 @@
 'use client'
 
 import { Trash2, Plus, Trophy } from 'lucide-react'
+import { accentVar, ink } from '@/components/ui/accent'
 import type { Exercise, TrackingType } from '@/types/fitness'
 import type { DatedSet } from '@/lib/fitness/db'
 import { parseDuration, fmtDuration, prsBrokenBy, PR_LABELS, type PrValue } from '@/lib/fitness/calc'
@@ -99,11 +100,8 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
 
   return (
     <div>
-      <div style={{
-        display: 'grid', gridTemplateColumns: grid, gap: 6, padding: '0 0 5px',
-        fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 500,
-        color: 'var(--text-dim)', borderBottom: '1px solid var(--border-dim)', marginBottom: 7,
-      }}>
+      <div style={{ display: 'grid', gridTemplateColumns: grid, gap: 6, padding: '0 0 5px', fontSize: 13, fontWeight: 500,
+        color: 'var(--text-dim)', borderBottom: '1px solid var(--border-dim)', marginBottom: 7 }}>
         <span style={{ textAlign: 'center' }}>#</span>
         {cols.map((c) => <span key={c.key}>{c.label}</span>)}
         <span style={{ textAlign: 'center' }} title="Warm-up sets are excluded from records">Warm</span>
@@ -117,10 +115,8 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
           : []
         return (
           <div key={s.key} style={{ display: 'grid', gridTemplateColumns: grid, gap: 6, alignItems: 'center', marginBottom: 5 }}>
-            <span style={{
-              fontFamily: 'var(--font-body)', fontSize: 12, textAlign: 'center',
-              color: s.warmup ? 'var(--text-mute)' : 'var(--text-dim)',
-            }}>
+            <span style={{ fontSize: 12, textAlign: 'center',
+              color: s.warmup ? 'var(--text-mute)' : 'var(--text-dim)' }}>
               {s.warmup ? 'W' : i + 1}
             </span>
 
@@ -141,7 +137,7 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
               style={{
                 height: 32, background: s.warmup ? `${ACCENT}22` : 'transparent',
                 border: `1px solid ${s.warmup ? ACCENT : 'var(--border-dim)'}`,
-                color: s.warmup ? ACCENT : 'var(--text-mute)',
+                color: s.warmup ? ink(ACCENT) : 'var(--text-mute)',
                 fontFamily: 'var(--font-body)', fontSize: 12, cursor: 'pointer',
               }}
  aria-label="Warm-up set">
@@ -159,11 +155,7 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
             </button>
 
             {broken.length > 0 && (
-              <span style={{
-                gridColumn: '2 / -1', display: 'flex', alignItems: 'center', gap: 5,
-                fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em',
-                color: '#eab308', marginTop: -2, marginBottom: 3,
-              }}>
+              <span className="ink" style={{ gridColumn: '2 / -1', display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, marginTop: -2, marginBottom: 3, ...accentVar('#eab308') }}>
                 <Trophy size={10} /> {broken.map((k) => PR_LABELS[k]).join(' · ')} PR
               </span>
             )}

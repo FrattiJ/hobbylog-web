@@ -10,7 +10,6 @@ import {
   windowsToIcs, MAX_SPAN_MIN, type TimeWindow,
 } from '@/lib/windows'
 
-const ACCENT = '#099bbe'
 
 // The share presets. A free-form percentage invites false precision about a block
 // you're guessing at anyway; four choices covers "mine", "mostly mine", "split"
@@ -85,127 +84,90 @@ export default function TimeWindowsPanel() {
     download(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), 'hobby-time.ics')
   }
 
-  const card: React.CSSProperties = { background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`, padding: 20, marginBottom: 16 }
-  const h2: React.CSSProperties = { fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: 0 }
-  const note: React.CSSProperties = { fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.55, margin: 0 }
-  const field: React.CSSProperties = { background: 'var(--bg-base)', border: '1px solid var(--border-dim)', color: 'var(--text-hi)', fontFamily: 'var(--font-body)', fontSize: 12, padding: '6px 8px', outline: 'none' }
-
   const list = rows ?? []
   const weekly = weeklyHobbyHours(list)
   const longest = longestWindowHours(list)
 
   return (
-    <div style={card}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <CalendarClock size={15} style={{ color: ACCENT }} />
-        <h2 style={h2}>HOBBY TIME</h2>
-        {weekly > 0 && (
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.02em' }}>
-            · {weekly}h/week · longest sitting {longest}h
-          </span>
-        )}
+    <section className="card" aria-labelledby="windows-title">
+      <div className="card-head" style={{ marginBottom: 4, justifyContent: 'flex-start' }}>
+        <h2 id="windows-title" className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><CalendarClock size={16} aria-hidden="true" /> Hobby time</h2>
+        {weekly > 0 && <span className="muted small">{weekly} h a week, longest sitting {longest} h</span>}
       </div>
-
-      <p style={{ ...note, marginBottom: 14 }}>
-        The blocks you reliably have free each week, so What Next knows what fits tonight.
-      </p>
+      <p className="hint" style={{ marginBottom: 14 }}>The blocks you reliably have free each week, so What Next knows what fits tonight.</p>
 
       {rows === null ? (
-        <p style={note}>Loading…</p>
+        <p className="hint">Loading…</p>
       ) : list.length === 0 ? (
-        <p style={{ ...note, marginBottom: 14 }}>
-          Nothing declared yet — add the windows you&apos;d defend.
-        </p>
+        <p className="hint" style={{ marginBottom: 14 }}>Nothing set yet. Add the windows you would defend.</p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+        <ul className="rows" style={{ marginBottom: 14 }}>
           {list.map((w) => {
             const span = spanMinutes(w)
             const hobby = hobbyMinutes(w)
             const crosses = w.end_min >= 1440
             return (
-              <div key={w.id}
-                style={{ background: 'var(--bg-base)', border: '1px solid var(--border-dim)', borderLeft: `2px solid ${w.active ? ACCENT : 'var(--border-dim)'}`, padding: '10px 12px', opacity: w.active ? 1 : 0.55 }}>
+              <li key={w.id} className="card" style={{ background: 'var(--bg-base)', padding: '10px 12px', opacity: w.active ? 1 : 0.6 }}>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <select aria-label="Day" value={w.day_of_week} onChange={(e) => patch(w.id, { day_of_week: Number(e.target.value) })}
-                    style={{ ...field, cursor: 'pointer', width: 72 }}>
+                  <select className="select input-sm" aria-label="Day" value={w.day_of_week} onChange={(e) => patch(w.id, { day_of_week: Number(e.target.value) })} style={{ width: 84 }}>
                     {DAY_SHORT.map((d, i) => <option key={d} value={i}>{d}</option>)}
                   </select>
-
-                  <input type="time" aria-label="Start time" value={toTimeValue(w.start_min)} step={900}
+                  <input type="time" className="input input-sm" aria-label="Start time" value={toTimeValue(w.start_min)} step={900} style={{ width: 118 }}
                     onChange={(e) => {
                       const start = fromTimeValue(e.target.value)
                       if (start == null) return
                       patch(w.id, { start_min: start, end_min: resolveEnd(start, w.end_min % 1440) })
-                    }}
-                    style={{ ...field, width: 108 }} />
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>to</span>
-                  <input type="time" aria-label="End time" value={toTimeValue(w.end_min)} step={900}
+                    }} />
+                  <span className="muted small">to</span>
+                  <input type="time" className="input input-sm" aria-label="End time" value={toTimeValue(w.end_min)} step={900} style={{ width: 118 }}
                     onChange={(e) => {
                       const end = fromTimeValue(e.target.value)
                       if (end == null) return
                       patch(w.id, { end_min: resolveEnd(w.start_min, end) })
-                    }}
-                    style={{ ...field, width: 108 }} />
-                  {crosses && (
-                    <span title="Runs past midnight into the next day"
-                      style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: ACCENT, letterSpacing: '0.05em' }}>+1 Day</span>
-                  )}
-
-                  <input value={w.label ?? ''} placeholder="label (optional)" maxLength={40}
+                    }} />
+                  {crosses && <span className="muted small" title="Runs past midnight into the next day">next day</span>}
+                  <input className="input input-sm" value={w.label ?? ''} placeholder="Label (optional)" maxLength={40} aria-label="Label (optional)" style={{ flex: '1 1 130px', minWidth: 0, width: 'auto' }}
                     onChange={(e) => setRows((cur) => (cur ?? []).map((x) => (x.id === w.id ? { ...x, label: e.target.value } : x)))}
-                    onBlur={(e) => patch(w.id, { label: e.target.value })}
-                    style={{ ...field, flex: '1 1 130px', minWidth: 0 }} aria-label="label (optional)" />
-
-                  <button onClick={() => patch(w.id, { active: !w.active })}
+                    onBlur={(e) => patch(w.id, { label: e.target.value })} />
+                  <button type="button" className="btn btn-icon btn-sm" onClick={() => patch(w.id, { active: !w.active })}
                     title={w.active ? 'Pause this window (keeps it for later)' : 'Use this window again'}
-                    style={{ display: 'flex', alignItems: 'center', padding: 6, background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-dim)', cursor: 'pointer' }} aria-label={w.active ? 'Pause this window (keeps it for later)' : 'Use this window again'}>
-                    {w.active ? <Eye size={13} /> : <EyeOff size={13} />}
+                    aria-label={w.active ? 'Pause this window (keeps it for later)' : 'Use this window again'}>
+                    {w.active ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
                   </button>
-                  <button onClick={() => removeRow(w.id)} title="Delete this window"
-                    style={{ display: 'flex', alignItems: 'center', padding: 6, background: 'transparent', border: '1px solid #f1595955', color: '#f87171', cursor: 'pointer' }} aria-label="Delete this window">
-                    <Trash2 size={13} />
+                  <button type="button" className="btn btn-icon btn-sm btn-ghost" onClick={() => removeRow(w.id)} title="Delete this window" aria-label="Delete this window">
+                    <Trash2 size={15} aria-hidden="true" />
                   </button>
                 </div>
 
                 {/* The share factor, with the number it produces spelled out. */}
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 9 }}>
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em' }}>Hobby Share</span>
-                  {SHARES.map((s) => {
-                    const on = Math.abs(w.share - s.value) < 0.02
-                    return (
-                      <button key={s.value} onClick={() => patch(w.id, { share: s.value })}
-                        style={{ minWidth: 34, padding: '3px 8px', fontFamily: 'var(--font-body)', fontSize: 12, background: on ? `${ACCENT}22` : 'transparent', border: `1px solid ${on ? ACCENT : 'var(--border-dim)'}`, color: on ? ACCENT : 'var(--text-dim)', cursor: 'pointer' }}>
-                        {s.label}
-                      </button>
-                    )
-                  })}
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.02em' }}>
-                    {hobby === span
-                      ? `${fmtDuration(span)} of hobby time`
-                      : `≈ ${fmtDuration(hobby)} of ${fmtDuration(span)} — the rest shared with everything else`}
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
+                  <span className="label" id={`share-${w.id}`}>Hobby share</span>
+                  <div className="chips" role="group" aria-labelledby={`share-${w.id}`}>
+                    {SHARES.map((sh) => (
+                      <button key={sh.value} type="button" className="chip" aria-pressed={Math.abs(w.share - sh.value) < 0.02} onClick={() => patch(w.id, { share: sh.value })}
+                        style={{ minHeight: 30, padding: '0 10px', fontSize: 13 }}>{sh.label}</button>
+                    ))}
+                  </div>
+                  <span className="muted small">
+                    {hobby === span ? `${fmtDuration(span)} of hobby time` : `About ${fmtDuration(hobby)} of ${fmtDuration(span)}, the rest shared with everything else`}
                   </span>
                 </div>
-              </div>
+              </li>
             )
           })}
-        </div>
+        </ul>
       )}
 
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button onClick={addRow} disabled={busy}
-          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 16px', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', color: ACCENT, background: `${ACCENT}22`, border: `1px solid ${ACCENT}`, cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.6 : 1 }}>
-          <Plus size={13} /> Add a Window
-        </button>
+        <button type="button" className="btn" onClick={addRow} disabled={busy}><Plus size={15} aria-hidden="true" /> Add a Window</button>
         {list.some((w) => w.active) && (
-          <button onClick={exportIcs}
-            title="Download these blocks as a weekly-recurring .ics for your own calendar"
-            style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 16px', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--text-dim)', background: 'transparent', border: '1px solid var(--border-dim)', cursor: 'pointer' }} aria-label="Download these blocks as a weekly-recurring .ics for your own calendar">
-            <CalendarArrowDown size={13} /> Export .ics
+          <button type="button" className="btn btn-ghost" onClick={exportIcs} title="Download these blocks as a weekly-recurring .ics for your own calendar">
+            <CalendarArrowDown size={15} aria-hidden="true" /> Export to Calendar (.ics)
           </button>
         )}
       </div>
 
-      {err && <p style={{ ...note, color: '#f87171', marginTop: 12 }}>{err}</p>}
-    </div>
+      {err && <p role="alert" style={{ fontSize: 14, color: 'var(--danger)', margin: '12px 0 0' }}>{err}</p>}
+    </section>
   )
 }

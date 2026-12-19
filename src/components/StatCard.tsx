@@ -19,7 +19,7 @@ export default function StatCard({ label, value, sub, suffix = '' }: StatCardPro
       <p className="label" style={{ margin: '0 0 8px' }}>{label}</p>
       <p className="num" style={{ margin: 0, fontSize: 30, lineHeight: 1.1, color: 'var(--text-hi)' }}>
         {numeric ? value.toLocaleString(undefined, { maximumFractionDigits: 1 }) : value}
-        {numeric && suffix && <span style={{ fontFamily: 'var(--font-body)', fontSize: 16, color: 'var(--text-mid)' }}>{suffix}</span>}
+        {numeric && suffix && <span style={{ fontSize: 16, color: 'var(--text-mid)' }}>{suffix}</span>}
       </p>
       {sub && <p className="hint" style={{ marginTop: 6 }}>{sub}</p>}
     </div>

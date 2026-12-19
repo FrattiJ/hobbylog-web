@@ -42,7 +42,7 @@ export default function Columns({ data, color, noun, format = (n) => n.toLocaleS
               const d = active && payload && payload[0] ? (payload[0].payload as ColumnDatum) : null
               if (!d) return null
               return (
-                <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-dim)', padding: '8px 10px', fontFamily: 'var(--font-body)' }}>
+                <div style={{ background: 'var(--bg-base)', border: '1px solid var(--border-dim)', padding: '8px 10px' }}>
                   {/* The value leads; the reader already knows the series. */}
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                     <span aria-hidden="true" style={{ width: 12, height: 3, background: color, alignSelf: 'center' }} />
@@ -58,7 +58,7 @@ export default function Columns({ data, color, noun, format = (n) => n.toLocaleS
             {/* One direct label, on the tallest column. The axis, the tooltip and
                 the table carry the rest; a number on every column goes unread. */}
             <LabelList dataKey="peak" position="top" offset={7}
-              style={{ fill: 'var(--text-hi)', fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 600 }} />
+              style={{ fill: 'var(--text-hi)', fontSize: 13, fontWeight: 600 }} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

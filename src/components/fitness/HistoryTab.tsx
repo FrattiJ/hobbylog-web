@@ -92,7 +92,7 @@ export default function HistoryTab() {
 
         return (
           <div key={w.id} style={{
-            border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`,
+            border: '1px solid var(--border-dim)',
             background: 'var(--bg-card)', marginBottom: 8,
           }}>
             <button
@@ -123,10 +123,8 @@ export default function HistoryTab() {
               {!isEditing && (
                 <ChevronDown
                   size={16}
-                  style={{
-                    color: 'var(--text-dim)', flexShrink: 0,
-                    transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease',
-                  }}
+                  style={{ color: 'var(--text-dim)', flexShrink: 0,
+                    transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }}
                 />
               )}
             </button>
@@ -160,21 +158,17 @@ export default function HistoryTab() {
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       {g.sets.map((s, j) => (
-                        <span key={s.id} style={{
-                          fontFamily: 'var(--font-body)', fontSize: 12,
+                        <span key={s.id} style={{ fontSize: 12,
                           color: s.is_warmup ? 'var(--text-mute)' : 'var(--text-hi)',
-                          border: '1px solid var(--border-dim)', padding: '3px 8px',
-                        }}>
+                          border: '1px solid var(--border-dim)', padding: '3px 8px' }}>
                           <span style={{ color: 'var(--text-dim)' }}>{s.is_warmup ? 'W' : j + 1}</span>{' '}
                           {g.exercise ? fmtSet(g.exercise.tracking_type, s) : '--'}
                         </span>
                       ))}
                     </div>
                     {g.exercise && notes.get(`${w.id}:${g.exercise.id}`) && (
-                      <p style={{
-                        fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)',
-                        marginTop: 5, lineHeight: 1.5, fontStyle: 'italic',
-                      }}>
+                      <p style={{ fontSize: 12, color: 'var(--text-dim)',
+                        marginTop: 5, lineHeight: 1.5, fontStyle: 'italic' }}>
                         {notes.get(`${w.id}:${g.exercise.id}`)}
                       </p>
                     )}
@@ -335,7 +329,7 @@ function WorkoutEditor({ workout, groups, notes, onCancel, onSaved }: {
 
       {rows.map((r, i) => (
         <div key={r.exercise.id} style={{
-          border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`,
+          border: '1px solid var(--border-dim)',
           background: 'var(--bg-base)', padding: 12, marginBottom: 8,
         }}>
           <div style={{ fontSize: 14, color: 'var(--text-hi)', marginBottom: 8 }}>{r.exercise.name}</div>

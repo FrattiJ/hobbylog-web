@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { accentVar } from './ui/accent'
 import { Plus, Trash2, Check, ChevronUp, ChevronDown } from 'lucide-react'
 
 export interface ChecklistItem { id: string; text: string; done: boolean }
@@ -39,55 +40,34 @@ export default function ProjectChecklist({ items, accent, onChange }: {
   }
 
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 }}>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: 0 }}>Build Checklist</p>
-        {items.length > 0 && (
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: accent }}>{done}/{items.length} · {pct}%</span>
-        )}
+    <div style={accentVar(accent)}>
+      <div className="card-head" style={{ marginBottom: 10 }}>
+        <h3 className="card-title">Build checklist</h3>
+        {items.length > 0 && <span className="muted small">{done} of {items.length} · {pct}%</span>}
       </div>
 
-      {items.length > 0 && (
-        <div style={{ height: 4, background: 'var(--bg-base)', border: '1px solid var(--border-dim)', marginBottom: 12 }}>
-          <div style={{ height: '100%', width: `${pct}%`, background: accent, transition: 'width 0.3s ease' }} />
-        </div>
-      )}
+      {items.length > 0 && <div className="bar" aria-hidden="true" style={{ marginBottom: 12 }}><span style={{ width: `${pct}%`, transition: 'width 0.3s ease' }} /></div>}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 12 }}>
+      <ul className="rows" style={{ marginBottom: 12 }}>
         {items.map((it, idx) => (
-          <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 8px', background: flashId === it.id ? `${accent}44` : 'var(--bg-base)', border: `1px solid ${flashId === it.id ? accent : 'var(--border-dim)'}`, transition: 'background 0.45s ease, border-color 0.45s ease' }}>
-            <button onClick={() => toggle(it.id)} aria-label="Toggle step"
-              style={{ width: 18, height: 18, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: it.done ? accent : 'transparent', border: `1px solid ${it.done ? accent : 'var(--border-dim)'}`, cursor: 'pointer', color: '#fff' }}>
-              {it.done && <Check size={12} />}
+          <li key={it.id} className="row" style={{ background: flashId === it.id ? 'color-mix(in srgb, var(--accent) 20%, var(--bg-base))' : 'var(--bg-base)', borderColor: flashId === it.id ? 'var(--accent)' : undefined, padding: '6px 8px', transition: 'background-color 0.45s ease, border-color 0.45s ease' }}>
+            <button type="button" role="checkbox" aria-checked={it.done} onClick={() => toggle(it.id)} aria-label={it.text}
+              className="tile-check" style={{ position: 'static', width: 22, height: 22, cursor: 'pointer', ...(it.done ? { background: 'var(--accent)', borderColor: 'var(--accent)' } : {}) }}>
+              {it.done && <Check size={14} aria-hidden="true" />}
             </button>
-            <span style={{ flex: 1, minWidth: 0, fontFamily: 'var(--font-body)', fontSize: 13, color: it.done ? 'var(--text-dim)' : 'var(--text-hi)', textDecoration: it.done ? 'line-through' : 'none', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.text}</span>
-            <div style={{ display: 'flex', flexShrink: 0 }}>
-              <button onClick={() => move(idx, -1)} disabled={idx === 0} aria-label="Move up"
-                style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: idx === 0 ? 'default' : 'pointer', opacity: idx === 0 ? 0.3 : 1, padding: 2, display: 'flex' }}>
-                <ChevronUp size={14} />
-              </button>
-              <button onClick={() => move(idx, 1)} disabled={idx === items.length - 1} aria-label="Move down"
-                style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: idx === items.length - 1 ? 'default' : 'pointer', opacity: idx === items.length - 1 ? 0.3 : 1, padding: 2, display: 'flex' }}>
-                <ChevronDown size={14} />
-              </button>
-            </div>
-            <button onClick={() => remove(it.id)} aria-label="Remove step"
-              style={{ flexShrink: 0, background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 2, display: 'flex' }}>
-              <Trash2 size={13} />
-            </button>
-          </div>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 14, color: it.done ? 'var(--text-dim)' : 'var(--text-hi)', textDecoration: it.done ? 'line-through' : 'none', overflowWrap: 'anywhere' }}>{it.text}</span>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => move(idx, -1)} disabled={idx === 0} aria-label={`Move ${it.text} up`}><ChevronUp size={16} aria-hidden="true" /></button>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => move(idx, 1)} disabled={idx === items.length - 1} aria-label={`Move ${it.text} down`}><ChevronDown size={16} aria-hidden="true" /></button>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => remove(it.id)} aria-label={`Remove ${it.text}`}><Trash2 size={15} aria-hidden="true" /></button>
+          </li>
         ))}
-      </div>
+      </ul>
 
-      <div style={{ display: 'flex', gap: 6 }}>
-        <input value={text} onChange={(e) => setText(e.target.value)}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input className="input" value={text} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') add() }}
-          placeholder="Add a step…" spellCheck autoCapitalize="sentences"
-          style={{ flex: 1, minWidth: 0, background: 'var(--bg-base)', border: '1px solid var(--border-dim)', borderLeft: `2px solid ${accent}66`, padding: '8px 10px', color: 'var(--text-hi)', fontSize: 13, fontFamily: 'var(--font-body)', outline: 'none' }} aria-label="Add a step" />
-        <button onClick={add} disabled={!text.trim()}
-          style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '8px 12px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.02em', color: accent, background: `${accent}22`, border: `1px solid ${accent}`, cursor: text.trim() ? 'pointer' : 'not-allowed', opacity: text.trim() ? 1 : 0.5 }}>
-          <Plus size={13} /> Add
-        </button>
+          placeholder="Add a step" spellCheck autoCapitalize="sentences" aria-label="Add a step" style={{ flex: 1, minWidth: 0, width: 'auto' }} />
+        <button type="button" className="btn" onClick={add} disabled={!text.trim()}><Plus size={15} aria-hidden="true" /> Add</button>
       </div>
     </div>
   )

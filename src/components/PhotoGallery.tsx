@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useRef } from 'react'
+import { accentVar } from './ui/accent'
 import { Upload, Trash2, ImagePlus, X } from 'lucide-react'
 import { insertPhoto, deletePhoto, type Photo } from '@/lib/db'
 import { compressImageBlob } from '@/lib/image'
-import { mechInput } from './mechStyles'
 import { useToast } from './Toast'
 import { useConfirm } from '@/components/ConfirmDialog'
 
@@ -17,52 +17,35 @@ interface PhotoGalleryProps {
 
 type PhotoType = 'progress' | 'completed'
 
-function PhotoGrid({ items, label, accent, onOpen, onDelete }: {
-  items: Photo[]; label: string; accent: string
+function PhotoGrid({ items, label, onOpen, onDelete }: {
+  items: Photo[]; label: string
   onOpen: (p: Photo) => void; onDelete: (id: string) => void
 }) {
   return (
-    <div style={{ marginBottom: 24 }}>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: 12 }}>
-        {label}
-      </p>
+    <div style={{ marginBottom: 20 }}>
+      <p className="label" style={{ margin: '0 0 10px' }}>{label}</p>
       {items.length === 0 ? (
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', letterSpacing: '0.05em' }}>No photos</p>
+        <p className="hint">No photos yet.</p>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
           {items.map((photo) => (
-            <div
-              key={photo.id}
-              style={{
-                position: 'relative',
-                aspectRatio: '4/3',
-                background: 'var(--bg-card)',
-                border: `1px solid ${accent}44`,
-                overflow: 'hidden',
-                cursor: 'pointer',
-                transition: 'var(--t-fast)',
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = accent; e.currentTarget.style.filter = `drop-shadow(0 0 6px ${accent}22)` }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = `${accent}44`; e.currentTarget.style.filter = 'none' }}
-              onClick={() => onOpen(photo)}
-            >
-              <img src={photo.url} alt={photo.caption ?? ''} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" decoding="async" />
-              {photo.caption && (
-                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '4px 6px', background: 'rgba(0,0,0,0.7)', fontSize: 14, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-body)' }}>
-                  {photo.caption}
-                </div>
-              )}
-              <button
-                onClick={(e) => { e.stopPropagation(); onDelete(photo.id) }}
-                style={{ position: 'absolute', top: 4, right: 4, padding: 4, background: '#f1595955', border: 'none', color: '#f87171', cursor: 'pointer', opacity: 0, transition: 'opacity 0.15s ease', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
-                onMouseLeave={(e) => (e.currentTarget.style.opacity = '0')}
-              >
-                <Trash2 size={11} />
+            <li key={photo.id} style={{ position: 'relative', aspectRatio: '4/3', background: 'var(--bg-base)', border: '1px solid var(--border-dim)', overflow: 'hidden' }}>
+              <button type="button" onClick={() => onOpen(photo)} aria-label={photo.caption ? `Open photo: ${photo.caption}` : 'Open photo'}
+                style={{ display: 'block', width: '100%', height: '100%', padding: 0, border: 'none', background: 'none', cursor: 'zoom-in' }}>
+                <img src={photo.url} alt={photo.caption ?? ''} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" decoding="async" />
               </button>
-            </div>
+              {photo.caption && (
+                <span style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: '4px 6px', background: 'rgba(0,0,0,0.7)', fontSize: 13, color: '#f0f4f8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', pointerEvents: 'none' }}>
+                  {photo.caption}
+                </span>
+              )}
+              <button type="button" onClick={() => onDelete(photo.id)} aria-label="Delete this photo" title="Delete this photo"
+                style={{ position: 'absolute', top: 4, right: 4, width: 30, height: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, color: '#f0f4f8', background: 'rgba(8,10,14,0.75)', border: 'none', cursor: 'pointer' }}>
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   )
@@ -132,138 +115,63 @@ export default function PhotoGallery({ entryId, accent, photos, onPhotosChange }
     }
   }
 
-  const inp = { ...mechInput(accent), width: '100%' }
-
   return (
-    <div style={{ marginTop: 24 }}>
-      {/* Section header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
-        <ImagePlus size={14} style={{ color: accent }} />
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 700, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: 0 }}>
-          Project Photos
-        </p>
-      </div>
+    <section className="card" aria-labelledby="photos-title" style={accentVar(accent)}>
+      <h2 id="photos-title" className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+        <ImagePlus size={16} aria-hidden="true" /> Photos
+      </h2>
 
-      {/* Progress photos */}
-      <PhotoGrid items={progressPhotos} label="⋯ Progress" accent={accent} onOpen={setLightbox} onDelete={handleDelete} />
+      <PhotoGrid items={progressPhotos} label="Progress" onOpen={setLightbox} onDelete={handleDelete} />
+      <PhotoGrid items={completedPhotos} label="Finished" onOpen={setLightbox} onDelete={handleDelete} />
 
-      {/* Completed photos */}
-      <PhotoGrid items={completedPhotos} label="✓ Completed" accent={accent} onOpen={setLightbox} onDelete={handleDelete} />
-
-      {/* Upload controls */}
-      <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-dim)', padding: 16, borderLeft: `3px solid ${accent}` }}>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: 12, margin: 0 }}>
-          Add Photo
-        </p>
-
-        {/* Type toggle */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12, marginTop: 12 }}>
-          {(['progress', 'completed'] as PhotoType[]).map((t) => (
-            <button
-              key={t}
-              onClick={() => setUploadType(t)}
-              style={{
-                padding: '5px 12px',
-                fontFamily: 'var(--font-body)',
-                fontSize: 14,
-                letterSpacing: '0.05em',
-                background: uploadType === t ? `${accent}22` : 'transparent',
-                border: `1px solid ${uploadType === t ? accent : 'var(--border-dim)'}`,
-                borderLeft: uploadType === t ? `2px solid ${accent}` : '1px solid var(--border-dim)',
-                color: uploadType === t ? accent : 'var(--text-dim)',
-                cursor: 'pointer',
-                transition: 'var(--t-fast)',
-              }}
-            >
-              {t === 'completed' ? 'Completed' : 'Progress'}
-            </button>
-          ))}
+      <div style={{ paddingTop: 16, borderTop: '1px solid var(--border-dim)' }}>
+        <div className="field" style={{ marginBottom: 12 }}>
+          <span className="label" id="photo-type">Add a photo of</span>
+          <div className="chips" role="group" aria-labelledby="photo-type">
+            {(['progress', 'completed'] as PhotoType[]).map((t) => (
+              <button key={t} type="button" className="chip" aria-pressed={uploadType === t} onClick={() => setUploadType(t)}>
+                {t === 'completed' ? 'The finished piece' : 'Progress'}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <input ref={inputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFileChange} />
+        <input ref={inputRef} type="file" accept="image/*" hidden onChange={handleFileChange} />
 
         {pending ? (
           <>
-            {/* Preview */}
             <img src={pending.preview} alt="" style={{ display: 'block', width: '100%', maxHeight: 240, objectFit: 'contain', background: 'var(--bg-base)', border: '1px solid var(--border-dim)', marginBottom: 12 }} loading="lazy" decoding="async" />
-            {/* Caption written after the photo is taken */}
-            <input
-              type="text"
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder="Add a caption or comment…"
-              spellCheck
-              autoCapitalize="sentences"
-              style={{ ...inp, marginBottom: 12 }}
- aria-label="Add a caption or comment" />
+            <input type="text" className="input" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Add a caption (optional)"
+              spellCheck autoCapitalize="sentences" aria-label="Caption" style={{ marginBottom: 12 }} />
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={upload} disabled={busy}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flex: 1, padding: '8px 12px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 700, letterSpacing: '0.05em', background: `${accent}22`, border: `1px solid ${accent}`, borderLeft: `3px solid ${accent}`, color: accent, cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.6 : 1 }}>
-                <Upload size={11} /> {busy ? 'Uploading…' : 'Upload'}
+              <button type="button" className="btn btn-primary" onClick={upload} disabled={busy} style={{ flex: 1 }}>
+                <Upload size={15} aria-hidden="true" /> {busy ? 'Uploading…' : 'Upload'}
               </button>
-              <button onClick={discard} disabled={busy}
-                style={{ padding: '8px 14px', fontFamily: 'var(--font-body)', fontSize: 13, letterSpacing: '0.05em', background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-dim)', cursor: busy ? 'wait' : 'pointer' }}>
-                Discard
-              </button>
+              <button type="button" className="btn" onClick={discard} disabled={busy}>Discard</button>
             </div>
           </>
         ) : (
-          <button
-            onClick={() => inputRef.current?.click()}
-            disabled={busy}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '8px 12px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 700, letterSpacing: '0.05em', background: `${accent}22`, border: `1px solid ${accent}`, borderLeft: `3px solid ${accent}`, color: accent, cursor: busy ? 'not-allowed' : 'pointer', opacity: busy ? 0.6 : 1, justifyContent: 'center' }}
-          >
-            <ImagePlus size={11} />
-            {busy ? 'Processing…' : 'Choose or Take Photo'}
+          <button type="button" className="btn btn-block" onClick={() => inputRef.current?.click()} disabled={busy}>
+            <ImagePlus size={16} aria-hidden="true" /> {busy ? 'Processing…' : 'Choose or Take a Photo'}
           </button>
         )}
       </div>
 
-      {/* Lightbox */}
       {lightbox && (
-        <div
-          style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'var(--overlay)' }}
-          onClick={() => setLightbox(null)}
-        >
-          <button
-            style={{ position: 'absolute', top: 16, right: 16, color: 'var(--text-dim)', background: 'none', border: 'none', cursor: 'pointer', padding: 4, transition: 'color 0.15s ease' }}
-            onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--text-hi)')}
-            onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-dim)')}
-            onClick={() => setLightbox(null)}
-          >
-            <X size={20} />
+        <div className="overlay" role="dialog" aria-modal="true" aria-label={lightbox.caption || 'Photo'} onMouseDown={(e) => { if (e.target === e.currentTarget) setLightbox(null) }}>
+          <button type="button" className="btn btn-ghost btn-icon" onClick={() => setLightbox(null)} aria-label="Close" style={{ position: 'absolute', top: 16, right: 16 }}>
+            <X size={20} aria-hidden="true" />
           </button>
-          <div onClick={(e) => e.stopPropagation()} style={{ maxWidth: 800, width: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <img
-              src={lightbox.url}
-              alt={lightbox.caption ?? ''}
-              style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain', border: `1px solid color-mix(in srgb, var(--text-dim) 27%, transparent)` }}
- loading="lazy" decoding="async" />
-            {lightbox.caption && (
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', letterSpacing: '0.02em', textAlign: 'center', margin: 0 }}>
-                {lightbox.caption}
-              </p>
-            )}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-body)',
-                  fontSize: 14,
-                  padding: '4px 10px',
-                  background: lightbox.photo_type === 'completed' ? 'rgba(34,197,94,0.15)' : 'color-mix(in srgb, var(--text-hi) 8%, transparent)',
-                  color: lightbox.photo_type === 'completed' ? '#22c55e' : 'var(--text-mid)',
-                  letterSpacing: '0.05em',
-                }}
-              >
-                {lightbox.photo_type === 'completed' ? 'Completed' : 'Progress'}
-              </span>
-              <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)' }}>
-                {new Date(lightbox.created_at).toLocaleDateString()}
-              </span>
-            </div>
+          <div style={{ maxWidth: 800, width: '100%', display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <img src={lightbox.url} alt={lightbox.caption ?? ''} style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain' }} loading="lazy" decoding="async" />
+            {lightbox.caption && <p style={{ fontSize: 14, color: 'var(--text-mid)', textAlign: 'center', margin: 0 }}>{lightbox.caption}</p>}
+            <p style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, margin: 0 }}>
+              <span className="tag" style={accentVar(lightbox.photo_type === 'completed' ? '#22c55e' : '#8691a1')}>{lightbox.photo_type === 'completed' ? 'Finished' : 'Progress'}</span>
+              <span className="muted small">{new Date(lightbox.created_at).toLocaleDateString()}</span>
+            </p>
           </div>
         </div>
       )}
-    </div>
+    </section>
   )
 }

@@ -1,6 +1,6 @@
 // Bump APP_VERSION and add an entry when shipping tester-visible changes — the
 // "What's New" popup fires for anyone whose last-seen version is older.
-export const APP_VERSION = '0.12.3'
+export const APP_VERSION = '0.13.0'
 
 // A release's headline changes, walked through one at a time before the full
 // list. Each step pairs a short claim with a miniature of the page it is about;
@@ -14,6 +14,17 @@ export interface Tour { steps: TourStep[]; cta: { label: string; href: string } 
 export interface ChangelogEntry { version: string; date: string; items: string[]; tour?: Tour }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.13.0',
+    date: 'Dec 2026',
+    items: [
+      'A new layout: Home, Search (or press /) and What Next lead the sidebar, with Add and Log side by side at the top. On a phone, Home, What Next, Add, Log and Menu sit along the bottom of the screen',
+      'Home is down to four parts: what you are in the middle of (each with its own Log button), the month so far, your library in figures, and what you finished lately',
+      'Entry pages show first and edit second: status, progress and rating save the moment you change them, Log Session opens right on the page, and dates, totals, visibility and Delete live under Edit Details',
+      'Notes are always open on an entry and save as you type. Anything you finish gets its own review, started from your notes or written fresh; friends see the review and your notes stay yours',
+      'On a phone, sorting and filtering a library sits behind one Filters button; Add starts with the search; and every screen now shares the same buttons, tabs, cards and fields in both themes',
+    ],
+  },
   {
     version: '0.12.3',
     date: 'Dec 2026',

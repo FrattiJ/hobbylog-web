@@ -18,20 +18,20 @@ Just sign up with an email and password — there's nothing to install and no AP
 - **Rank your backlog** — drag entries into priority order; new items join at the bottom.
 - **"What Next"** — suggestions built only from your own library. **Next Up** picks from your backlog, leading with your own ranking but correcting it for what you actually finish; **Finish or Drop** gives a verdict on anything you started and abandoned; **Discover** offers new titles, rationed against how many months deep your backlog already is. Every pick shows its reasoning — genre affinity, your finish rate at that length, your pace in hours per week. No model calls, no cost.
 - **Log progress & sessions** — track hours, pages, or episodes, and keep a session history per entry.
-- **Rate & review** — score out of 10 and leave a field-report review when you finish something.
+- **Notes, ratings and reviews**: keep running notes on anything (they save as you type and stay private), score it out of 10, and write a review when you finish it, started from your notes or written fresh. Friends see the review.
 - **Stats** — hours backlogged vs. finished, completion rates, top-rated, and a **"You vs. the Field"** benchmark against the average of everyone on the app.
 - **Friends** — browse who else is on the app or search by username, send a request (and take it back if you change your mind), and once you're both in, browse each other's libraries. When you've both finished the same title, see your rating head-to-head. On any entry you'll also see **the crowd's** average score.
 - **Steam** — connect with one click ("Sign in through Steam"), then sync playtime onto your games or import your whole library.
 - **Import your existing lists** — MyAnimeList (`.xml`), Letterboxd (`.csv`), and Goodreads (`.csv`).
 - **Export everything** — pick any set of hobbies and download one Excel workbook with a sheet per hobby (plus session logs, workouts, sets, records, bodyweight and goals), or the same tables as CSV.
-- **Themes** — dark and light, with the same mech / blueprint aesthetic throughout.
+- **Themes**: dark and light, with the same mech and blueprint look throughout. On a phone the main places sit along the bottom of the screen.
 
 ## Getting started
 
 1. Open **[hobbylog-web.vercel.app](https://hobbylog-web.vercel.app)** and create an account.
 2. On first launch, pick which hobbies you want to track (you can change this anytime in Settings).
 3. Set a **username** in Settings so friends can find you.
-4. Start adding — hit **Add Entry**, search a title, and go. (Connecting Steam or importing a list from the **Import** page is a fast way to fill your library.)
+4. Start adding: press **Add**, search a title, and go. (Connecting Steam or importing a list from the **Import** page is a fast way to fill your library.)
 
 ---
 

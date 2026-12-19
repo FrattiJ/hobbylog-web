@@ -40,12 +40,12 @@ export default function ShelfWall({ entries, showHobby = false }: { entries: Ent
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: year ? 26 : 16, fontWeight: 700, color: 'var(--text-hi)', margin: 0 }}>
                 {year ?? 'DATE NOT RECORDED'}
               </h2>
-              <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)' }}>
+              <span style={{ fontSize: 14, color: 'var(--text-dim)' }}>
                 {totals.get(year)} finished
               </span>
             </div>
             {!year && (
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', margin: '-6px 0 16px', lineHeight: 1.5, maxWidth: '70ch' }}>
+              <p style={{ fontSize: 14, color: 'var(--text-dim)', margin: '-6px 0 16px', lineHeight: 1.5, maxWidth: '70ch' }}>
                 These are marked finished with no date. Open one to add its date, or on a hobby page choose Completed, then Select,
                 pick several and use Set Finish Date.
               </p>

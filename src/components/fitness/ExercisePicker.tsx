@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { accentVar, ink } from '@/components/ui/accent'
 import { Search, Plus, Dumbbell } from 'lucide-react'
 import type { Exercise, TrackingType } from '@/types/fitness'
 import type { CatalogExercise } from '@/lib/fitness/catalog'
@@ -101,25 +102,21 @@ export default function ExercisePicker({ mine, onPick, onClose }: {
             <option key={t} value={t}>{TRACKING_LABELS[t]}</option>
           ))}
         </Select>
-        <p style={{
-          fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)',
-          marginTop: 8, lineHeight: 1.6,
-        }}>
+        <p style={{ fontSize: 12, color: 'var(--text-dim)',
+          marginTop: 8, lineHeight: 1.6 }}>
           {TRACKING_HINTS[custom.tracking]}
         </p>
 
         <Label style={{ margin: '16px 0 6px' }}>Main muscle worked</Label>
         <MuscleSelect value={muscle} onChange={(m) => setCustom({ ...custom, muscle: m })} />
-        <p style={{
-          fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)',
-          marginTop: 8, lineHeight: 1.6,
-        }}>
+        <p style={{ fontSize: 12, color: 'var(--text-dim)',
+          marginTop: 8, lineHeight: 1.6 }}>
           {custom.muscle === undefined && guessed
             ? `Filled in from the name: ${MUSCLE_LABELS[guessed]}. Change it if that's wrong.`
             : 'Used to suggest swaps and to draw the body map. Leave it if you\'re not sure. You can set it later.'}
         </p>
 
-        {error && <p style={{ color: '#f15959', fontSize: 13, marginTop: 12 }}>{error}</p>}
+        {error && <p className="ink" style={{ fontSize: 13, marginTop: 12, ...accentVar('#f15959') }}>{error}</p>}
 
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 20 }}>
           <Button variant="quiet" onClick={() => setCustom(null)}>Back</Button>
@@ -142,7 +139,7 @@ export default function ExercisePicker({ mine, onPick, onClose }: {
         />
       </div>
 
-      {error && <p style={{ color: '#f15959', fontSize: 13, marginTop: 10 }}>{error}</p>}
+      {error && <p className="ink" style={{ fontSize: 13, marginTop: 10, ...accentVar('#f15959') }}>{error}</p>}
 
       <div style={{ maxHeight: '52vh', overflowY: 'auto', marginTop: 14 }}>
         {mineHits.length > 0 && (
@@ -172,7 +169,7 @@ export default function ExercisePicker({ mine, onPick, onClose }: {
         )}
 
         {!catalog && (
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', padding: '12px 2px' }}>
+          <p style={{ fontSize: 13, color: 'var(--text-dim)', padding: '12px 2px' }}>
             Loading catalog…
           </p>
         )}
@@ -214,18 +211,16 @@ function Row({ name, meta, onClick, disabled }: {
       style={{
         display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
         padding: '9px 10px', background: hover ? `${ACCENT}14` : 'transparent',
-        border: '1px solid transparent', borderLeft: `2px solid ${hover ? ACCENT : 'var(--border-dim)'}`,
+        border: '1px solid transparent',
         cursor: disabled ? 'wait' : 'pointer', marginBottom: 3, transition: 'var(--t-fast)',
       }}
     >
-      <Dumbbell size={13} style={{ color: hover ? ACCENT : 'var(--text-dim)', flexShrink: 0 }} />
+      <Dumbbell size={13} style={{ color: hover ? ink(ACCENT) : 'var(--text-dim)', flexShrink: 0 }} />
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 14, color: 'var(--text-hi)' }}>{name}</span>
         {meta && (
-          <span style={{
-            display: 'block', fontFamily: 'var(--font-body)', fontSize: 12,
-            color: 'var(--text-dim)', letterSpacing: '0.05em', marginTop: 2,
-          }}>
+          <span style={{ display: 'block', fontSize: 12,
+            color: 'var(--text-dim)', marginTop: 2 }}>
             {meta}
           </span>
         )}

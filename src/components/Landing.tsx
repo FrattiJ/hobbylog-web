@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { accentVar, ink } from '@/components/ui/accent'
 import { Star } from 'lucide-react'
 import { HOBBIES, HOBBY_MAP, STATUS_COLORS } from '@/lib/hobbies'
 import type { HobbyCategory } from '@/types/database'
@@ -62,13 +63,13 @@ export function DemoTile({ s, showMeta = true }: { s: Sample; showMeta?: boolean
     <div>
       <div style={{ padding: 1, clipPath: CLIP, background: `${accent}66` }}>
         <div style={{ position: 'relative', aspectRatio: '2 / 3', clipPath: CLIP, background: `linear-gradient(160deg, ${accent}33, var(--bg-card) 72%)`, display: 'flex', alignItems: 'flex-end', padding: 10, overflow: 'hidden' }}>
-          <span style={{ fontFamily: 'var(--font-display)', fontSize: 12.5, fontWeight: 700, lineHeight: 1.25, color: accent, overflowWrap: 'break-word', minWidth: 0, maxWidth: '100%' }}>{s.title}</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontSize: 12.5, fontWeight: 700, lineHeight: 1.25, color: ink(accent), overflowWrap: 'break-word', minWidth: 0, maxWidth: '100%' }}>{s.title}</span>
           {s.rank != null && (
-            <span style={{ position: 'absolute', top: 7, left: 11, padding: '1px 6px', fontFamily: 'var(--font-mono)', fontSize: 12, color: '#fbbf24', background: 'rgba(8,10,14,0.82)', border: '1px solid #d9770688' }}>#{s.rank}</span>
+            <span className="ink" style={{ position: 'absolute', top: 7, left: 11, padding: '1px 6px', fontFamily: 'var(--font-mono)', fontSize: 12, background: 'rgba(8,10,14,0.82)', border: '1px solid #d9770688', ...accentVar('#fbbf24') }}>#{s.rank}</span>
           )}
           {s.rating != null && (
-            <span style={{ position: 'absolute', top: 7, right: 7, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 6px', fontFamily: 'var(--font-mono)', fontSize: 12, color: '#fbbf24', background: 'rgba(8,10,14,0.82)', border: '1px solid #d9770688' }}>
-              <Star size={10} aria-hidden="true" style={{ fill: '#fbbf24', color: '#fbbf24' }} />{s.rating}
+            <span className="ink" style={{ position: 'absolute', top: 7, right: 7, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '1px 6px', fontFamily: 'var(--font-mono)', fontSize: 12, background: 'rgba(8,10,14,0.82)', border: '1px solid #d9770688', ...accentVar('#fbbf24') }}>
+              <Star size={10} aria-hidden="true" className="ink" style={{ fill: '#fbbf24', ...accentVar('#fbbf24') }} />{s.rating}
             </span>
           )}
           {s.pct != null && (
@@ -80,15 +81,15 @@ export function DemoTile({ s, showMeta = true }: { s: Sample; showMeta?: boolean
       </div>
       {showMeta && (
         <>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 13.5, fontWeight: 600, lineHeight: 1.3, color: 'var(--text-hi)', margin: '8px 0 0' }}>{s.title}</p>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12.5, color: 'var(--text-dim)', margin: '2px 0 0', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <p style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.3, color: 'var(--text-hi)', margin: '8px 0 0' }}>{s.title}</p>
+          <p style={{ fontSize: 12.5, color: 'var(--text-dim)', margin: '2px 0 0', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             {s.status && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: STATUS_COLORS[s.status] }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: ink(STATUS_COLORS[s.status]) }}>
                 <span style={{ width: 6, height: 6, borderRadius: '50%', background: STATUS_COLORS[s.status] }} />
                 {STATUS_NAME[s.status]}
               </span>
             )}
-            {!s.status && <span style={{ color: accent }}>{HOBBY_MAP[s.hobby].label}</span>}
+            {!s.status && <span style={{ color: ink(accent) }}>{HOBBY_MAP[s.hobby].label}</span>}
             {s.note && <span>{s.note}</span>}
           </p>
         </>
@@ -110,7 +111,7 @@ function Wordmark({ size = 15 }: { size?: number }) {
         <rect x="220" y="200" width="62" height="144" fill="#a577f2" />
         <rect x="292" y="72" width="68" height="272" fill="#a577f2" />
       </svg>
-      <span translate="no" style={{ fontFamily: 'var(--font-display)', fontSize: size, fontWeight: 900, color: 'var(--text-hi)', letterSpacing: '0.05em' }}>HOBBYLOG</span>
+      <span translate="no" style={{ fontFamily: 'var(--font-display)', fontSize: size, fontWeight: 900, color: 'var(--text-hi)' }}>HOBBYLOG</span>
     </span>
   )
 }
@@ -222,7 +223,7 @@ export default function Landing() {
           <div className="landing-demo" role="img" aria-label="Example: a shelf for one year showing four finished entries with their ratings and finish dates.">
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 14, borderBottom: '1px solid var(--border-dim)', paddingBottom: 8 }}>
               <span style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--text-hi)' }}>2026</span>
-              <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)' }}>4 finished</span>
+              <span style={{ fontSize: 14, color: 'var(--text-dim)' }}>4 finished</span>
             </div>
             <div className="landing-tiles landing-tiles-4">
               {SHELF.map((s) => <DemoTile key={s.title} s={s} />)}
@@ -238,7 +239,7 @@ export default function Landing() {
               const Icon = HOBBY_ICON_MAP[h.icon]
               return (
                 <li key={h.id} style={{ borderColor: `${h.accent}66` }}>
-                  <span aria-hidden="true" style={{ display: 'flex', color: h.accent }}>{Icon && <Icon size={18} />}</span>
+                  <span aria-hidden="true" style={{ display: 'flex', color: ink(h.accent) }}>{Icon && <Icon size={18} />}</span>
                   {h.pluralLabel}
                 </li>
               )

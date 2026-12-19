@@ -1,6 +1,7 @@
 'use client'
 
 import { HOBBY_MAP } from '@/lib/hobbies'
+import { ink } from '@/components/ui/accent'
 import type { HobbyCategory } from '@/types/database'
 import { HOBBY_ICON_MAP } from '@/components/hobbyIcons'
 
@@ -11,8 +12,8 @@ function HobbyName({ hobby }: { hobby: HobbyCategory }) {
   const h = HOBBY_MAP[hobby]
   const Icon = h ? HOBBY_ICON_MAP[h.icon] : null
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0, fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-hi)' }}>
-      <span aria-hidden="true" style={{ display: 'flex', color: h?.accent, flexShrink: 0 }}>{Icon && <Icon size={15} />}</span>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0, fontSize: 14, color: 'var(--text-hi)' }}>
+      <span aria-hidden="true" style={{ display: 'flex', color: h?.accent ? ink(h.accent) : undefined, flexShrink: 0 }}>{Icon && <Icon size={15} />}</span>
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h?.pluralLabel ?? hobby}</span>
     </span>
   )

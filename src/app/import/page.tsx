@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { accentVar } from '@/components/ui/accent'
 import { Upload } from 'lucide-react'
 import { getAllEntries, bulkInsertEntries, getProfile, linkSteam, unlinkSteam, setSteamPrefs } from '@/lib/db'
 import { backfillCovers } from '@/lib/entries'
@@ -9,7 +10,6 @@ import {
   parseMAL, parseLetterboxd, parseGoodreads, enrichMALWithJikan, type PreviewEntry,
 } from '@/lib/importParsers'
 
-const ACCENT = '#a577f2'
 const STEAM_CYAN = '#099bbe'
 
 const STEAM_ERRORS: Record<string, string> = {
@@ -148,178 +148,148 @@ export default function ImportPage() {
   }
 
   const byCat = preview.reduce<Record<string, number>>((acc, e) => { acc[e.hobby_category] = (acc[e.hobby_category] ?? 0) + 1; return acc }, {})
-  const panel: React.CSSProperties = { background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderTop: `2px solid ${active.accent}`, padding: 20, marginBottom: 16 }
-  const card: React.CSSProperties = { background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`, padding: 20, marginBottom: 16 }
-  const steamBtn = (filled: boolean): React.CSSProperties => ({ padding: '9px 18px', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', color: STEAM_CYAN, background: filled ? `${STEAM_CYAN}22` : 'transparent', border: `1px solid ${filled ? STEAM_CYAN : STEAM_CYAN + '88'}`, borderLeft: filled ? `3px solid ${STEAM_CYAN}` : `1px solid ${STEAM_CYAN}88`, cursor: steamBusy ? 'wait' : 'pointer', opacity: steamBusy ? 0.6 : 1 })
+  const pct = enrichStatus ? Math.round((enrichStatus.current / enrichStatus.total) * 100) : progress
 
   return (
-    <div className="page" style={{ maxWidth: 860, margin: '0 auto' }}>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 900, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: 0 }}>IMPORT</h1>
+    <div className="page narrow">
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Import</h1>
+          <p className="page-sub">Bring an existing list in, or link Steam.</p>
+        </div>
       </div>
 
       {/* Source picker */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 24 }}>
+      <div role="tablist" aria-label="Import from" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 20 }}>
         {TABS.map((t) => {
           const on = tab === t.id
           return (
-            <button key={t.id} onClick={() => switchTab(t.id)}
-              style={{ textAlign: 'left', padding: '12px 14px', background: on ? `${t.accent}18` : 'var(--bg-card)', border: `1px solid ${on ? t.accent : 'var(--border-dim)'}`, borderLeft: `3px solid ${on ? t.accent : 'var(--border-dim)'}`, cursor: 'pointer', transition: 'var(--t-fast)' }}>
-              <div style={{ fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 700, letterSpacing: '0.05em', color: on ? t.accent : 'var(--text-hi)' }}>{t.label}</div>
-              <div style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', marginTop: 3, lineHeight: 1.4 }}>{t.blurb}</div>
+            <button key={t.id} type="button" role="tab" aria-selected={on} className="chip" onClick={() => switchTab(t.id)}
+              style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4, padding: '12px 14px', minHeight: 0, whiteSpace: 'normal', textAlign: 'left', ...accentVar(t.accent) }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>{t.label}</span>
+              <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-dim)', lineHeight: 1.4 }}>{t.blurb}</span>
             </button>
           )
         })}
       </div>
 
-      {/* ── Steam tab ── */}
-      {tab === 'steam' && (
-        <div style={panel}>
-          {steamId ? (
-            <>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-mid)', margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: STEAM_CYAN, display: 'inline-block' }} />
-                Connected{steamPersona ? ` as ${steamPersona}` : ''}
-              </p>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: '0 0 16px' }}>SteamID {steamId}</p>
-              {/* Persisted prefs — these control the "Sync Steam" button on the Games page. */}
-              <div style={{ border: '1px solid var(--border-dim)', borderLeft: `3px solid ${STEAM_CYAN}`, padding: '14px', marginBottom: 14 }}>
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 12px' }}>What the sync button does</p>
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', marginBottom: 12 }}>
-                  <input type="checkbox" checked={steamSyncPref} onChange={(e) => toggleSyncPref(e.target.checked)} style={{ accentColor: STEAM_CYAN, width: 15, height: 15, marginTop: 2, flexShrink: 0 }} />
-                  <span>
-                    <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-hi)' }}>Keep playtimes in sync</span>
-                    <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', marginTop: 2, lineHeight: 1.5 }}>Updates hours on games you already track. Adds nothing new.</span>
-                  </span>
-                </label>
-                <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={steamImportPref} onChange={(e) => toggleImportPref(e.target.checked)} style={{ accentColor: STEAM_CYAN, width: 15, height: 15, marginTop: 2, flexShrink: 0 }} />
-                  <span>
-                    <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-hi)' }}>Auto-import new purchases</span>
-                    <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', marginTop: 2, lineHeight: 1.5 }}>Adds Steam games you don&apos;t track yet (played → In Progress, rest → Backlog).</span>
-                  </span>
-                </label>
-              </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, ...accentVar(active.accent) }}>
+        {/* ── Steam tab ── */}
+        {tab === 'steam' && (
+          <section className="card" aria-label="Steam">
+            {steamId ? (
+              <>
+                <p className="status" style={{ fontSize: 15, color: 'var(--text-hi)', ...accentVar('#22c55e') }}>Connected{steamPersona ? ` as ${steamPersona}` : ''}</p>
+                <p className="hint" style={{ margin: '2px 0 16px' }}>SteamID {steamId}</p>
+                {/* Persisted prefs: these control the Sync Steam button on the Games page. */}
+                <fieldset className="card" style={{ background: 'var(--bg-base)', margin: '0 0 16px', padding: 14 }}>
+                  <legend className="label" style={{ padding: '0 6px' }}>What the sync button does</legend>
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', marginBottom: 12 }}>
+                    <input type="checkbox" checked={steamSyncPref} onChange={(e) => toggleSyncPref(e.target.checked)} style={{ accentColor: 'var(--brand)', width: 18, height: 18, marginTop: 1, flexShrink: 0 }} />
+                    <span>
+                      <span style={{ display: 'block', fontSize: 15, color: 'var(--text-hi)' }}>Keep playtimes in sync</span>
+                      <span className="hint" style={{ display: 'block', marginTop: 2 }}>Updates hours on games you already track. Adds nothing new.</span>
+                    </span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={steamImportPref} onChange={(e) => toggleImportPref(e.target.checked)} style={{ accentColor: 'var(--brand)', width: 18, height: 18, marginTop: 1, flexShrink: 0 }} />
+                    <span>
+                      <span style={{ display: 'block', fontSize: 15, color: 'var(--text-hi)' }}>Import new purchases on their own</span>
+                      <span className="hint" style={{ display: 'block', marginTop: 2 }}>Adds Steam games you do not track yet. Played ones go to In Progress, the rest to Backlog.</span>
+                    </span>
+                  </label>
+                </fieldset>
 
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 8px' }}>Or Run Once Now</p>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-                <button onClick={runSteamSync} disabled={steamBusy} style={steamBtn(true)}>Sync Playtime</button>
-                <button onClick={runSteamImport} disabled={steamBusy} style={steamBtn(false)}>Import Full Library</button>
-              </div>
-              <button onClick={disconnectSteam} disabled={steamBusy} style={{ padding: '9px 18px', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--text-dim)', background: 'transparent', border: '1px solid var(--border-dim)', cursor: steamBusy ? 'wait' : 'pointer' }}>Disconnect</button>
-            </>
-          ) : (
-            <>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-mid)', margin: '0 0 6px', lineHeight: 1.7 }}>
-                Link your Steam account to pull in your library and keep game playtime in sync — one click, no setup.
-              </p>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: '0 0 16px', lineHeight: 1.7 }}>
-                Your Steam <span style={{ color: 'var(--text-mid)' }}>Game Details</span> privacy must be set to Public (Profile → Edit Profile → Privacy Settings) for playtime to be readable.
-              </p>
-              <button onClick={connectSteam}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px', fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 700, letterSpacing: '0.05em', color: STEAM_CYAN, background: `${STEAM_CYAN}22`, border: `1px solid ${STEAM_CYAN}`, borderLeft: `3px solid ${STEAM_CYAN}`, cursor: 'pointer' }}>
-                Connect Steam
-              </button>
-            </>
-          )}
-          {steamProgress && <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: STEAM_CYAN, marginTop: 12 }}>{steamProgress.done}/{steamProgress.total}…</p>}
-          {steamMsg && <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-mid)', marginTop: 12, lineHeight: 1.6 }}>{steamMsg}</p>}
-        </div>
-      )}
+                <p className="label" style={{ margin: '0 0 8px' }}>Or run once now</p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+                  <button type="button" className="btn btn-primary" onClick={runSteamSync} disabled={steamBusy}>Sync Playtime</button>
+                  <button type="button" className="btn" onClick={runSteamImport} disabled={steamBusy}>Import Full Library</button>
+                </div>
+                <button type="button" className="btn btn-ghost" onClick={disconnectSteam} disabled={steamBusy}>Disconnect Steam</button>
+              </>
+            ) : (
+              <>
+                <p style={{ fontSize: 15, color: 'var(--text-mid)', margin: '0 0 6px', lineHeight: 1.6 }}>
+                  Link your Steam account to pull in your library and keep game playtime in sync. One click, no setup.
+                </p>
+                <p className="hint" style={{ marginBottom: 16 }}>
+                  Your Steam <strong style={{ color: 'var(--text-mid)' }}>Game Details</strong> privacy must be Public (Profile, Edit Profile, Privacy Settings) for playtime to be readable.
+                </p>
+                <button type="button" className="btn btn-primary" onClick={connectSteam}>Connect Steam</button>
+              </>
+            )}
+            {steamProgress && <p className="muted small num" role="status" style={{ marginTop: 12 }}>{steamProgress.done} of {steamProgress.total}…</p>}
+            {steamMsg && <p role="status" style={{ fontSize: 14, color: 'var(--text-mid)', margin: '12px 0 0', lineHeight: 1.6 }}>{steamMsg}</p>}
+          </section>
+        )}
 
-      {/* ── File upload ── */}
-      {tab !== 'steam' && stage === 'idle' && (
-        <div style={panel}>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-mid)', lineHeight: 1.7, margin: '0 0 18px' }}>{active.hint}</p>
-          {tab === 'mal' && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 16 }}>
-              <input type="checkbox" checked={enrich} onChange={(e) => setEnrich(e.target.checked)} style={{ accentColor: active.accent, width: 14, height: 14 }} />
-              <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em' }}>Fetch cover art from MyAnimeList (slower)</span>
-            </label>
-          )}
-          <input ref={fileRef} type="file" accept={active.accept} style={{ display: 'none' }}
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f) }} />
-          <button onClick={() => fileRef.current?.click()}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, width: '100%', padding: '36px 20px', background: `${active.accent}08`, border: `1px dashed ${active.accent}55`, color: active.accent, fontFamily: 'var(--font-body)', fontSize: 13, letterSpacing: '0.05em', cursor: 'pointer' }}>
-            <Upload size={16} /> Select {active.accept?.replace('.', '')} File
-          </button>
-        </div>
-      )}
-
-      {error && (
-        <div style={{ padding: '10px 14px', background: '#f1595910', border: '1px solid #f15959', borderLeft: '3px solid #f15959', marginBottom: 16 }}>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#f15959', letterSpacing: '0.02em', margin: 0 }}>✗ {error}</p>
-        </div>
-      )}
-
-      {/* Preview */}
-      {tab !== 'steam' && stage === 'parsed' && (
-        <div style={panel}>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: 10 }}>Preview</p>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 32, fontWeight: 900, color: active.accent, letterSpacing: '0.02em', marginBottom: 14, lineHeight: 1 }}>
-            {preview.length}<span style={{ fontSize: 16, marginLeft: 10, color: 'var(--text-dim)' }}>Entries Found</span>
-          </p>
-          <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', marginBottom: 20 }}>
-            {Object.entries(byCat).map(([cat, count]) => (
-              <div key={cat}>
-                <span style={{ fontFamily: 'var(--font-body)', fontSize: 18, fontWeight: 700, color: 'var(--text-hi)' }}>{count}</span>
-                <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em', marginLeft: 6 }}>{cat}</span>
-              </div>
-            ))}
-          </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={handleImport}
-              style={{ padding: '10px 24px', background: `${active.accent}22`, border: `1px solid ${active.accent}`, borderLeft: `3px solid ${active.accent}`, color: active.accent, fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 700, letterSpacing: '0.05em', cursor: 'pointer' }}>
-              Import {preview.length} entries
+        {/* ── File upload ── */}
+        {tab !== 'steam' && stage === 'idle' && (
+          <section className="card" aria-label={`Import from ${active.label}`}>
+            <p style={{ fontSize: 15, color: 'var(--text-mid)', lineHeight: 1.6, margin: '0 0 16px' }}>{active.hint}</p>
+            {tab === 'mal' && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', marginBottom: 16, fontSize: 14, color: 'var(--text-mid)' }}>
+                <input type="checkbox" checked={enrich} onChange={(e) => setEnrich(e.target.checked)} style={{ accentColor: 'var(--brand)', width: 18, height: 18 }} />
+                Fetch cover art from MyAnimeList (slower)
+              </label>
+            )}
+            <input ref={fileRef} type="file" accept={active.accept} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f) }} />
+            <button type="button" className="btn btn-block" onClick={() => fileRef.current?.click()} style={{ minHeight: 96, borderStyle: 'dashed' }}>
+              <Upload size={18} aria-hidden="true" /> Choose the {active.accept?.replace('.', '')} file
             </button>
-            <button onClick={reset}
-              style={{ padding: '10px 16px', background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-dim)', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', cursor: 'pointer' }}>
-              Cancel
-            </button>
+          </section>
+        )}
+
+        {error && <div className="card" role="alert" style={{ borderColor: 'var(--danger)', color: 'var(--danger)', fontSize: 14 }}>{error}</div>}
+
+        {/* Preview */}
+        {tab !== 'steam' && stage === 'parsed' && (
+          <section className="card" aria-labelledby="imp-preview">
+            <h2 id="imp-preview" className="card-title">Ready to import</h2>
+            <p style={{ margin: '10px 0 14px', fontSize: 15, color: 'var(--text-mid)' }}>
+              <span className="num" style={{ fontSize: 30, color: 'var(--text-hi)', marginRight: 8 }}>{preview.length}</span>entries found
+            </p>
+            <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', marginBottom: 20 }}>
+              {Object.entries(byCat).map(([cat, count]) => (
+                <span key={cat} style={{ fontSize: 14, color: 'var(--text-dim)' }}><strong className="num" style={{ fontSize: 18, color: 'var(--text-hi)', marginRight: 6 }}>{count}</strong>{cat}</span>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn-primary" onClick={handleImport}>Import {preview.length} Entries</button>
+              <button type="button" className="btn" onClick={reset}>Cancel</button>
+            </div>
+          </section>
+        )}
+
+        {/* Importing */}
+        {tab !== 'steam' && stage === 'importing' && (
+          <section className="card" aria-busy="true" aria-labelledby="imp-progress">
+            <h2 id="imp-progress" className="card-title" style={{ marginBottom: 12 }}>{enrichStatus ? 'Fetching artwork from MyAnimeList…' : 'Importing…'}</h2>
+            <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}><span style={{ width: `${pct}%` }} /></div>
+            <p className="muted small num" style={{ marginTop: 8 }}>{enrichStatus ? `${enrichStatus.current} of ${enrichStatus.total}` : `${progress}%`}</p>
+          </section>
+        )}
+
+        {/* Done */}
+        {tab !== 'steam' && stage === 'done' && result && (
+          <section className="card" aria-labelledby="imp-done">
+            <h2 id="imp-done" className="card-title">Import complete</h2>
+            <p style={{ margin: '8px 0 4px', fontSize: 22, fontWeight: 600, color: 'var(--text-hi)' }}>{result.imported} entries added</p>
+            {result.skipped > 0 && <p className="hint">{result.skipped} skipped because they are already in your library.</p>}
+            <button type="button" className="btn" onClick={reset} style={{ marginTop: 16 }}>Import Another</button>
+          </section>
+        )}
+
+        {/* Utility tools */}
+        <section className="card" aria-labelledby="imp-covers" style={{ marginTop: 12 }}>
+          <h2 id="imp-covers" className="card-title">Fetch missing covers</h2>
+          <p className="hint" style={{ margin: '4px 0 14px' }}>Looks up cover art for any entry still missing one, through the built-in catalog search.</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button type="button" className="btn" onClick={runBackfill} disabled={busy}>Fetch Covers</button>
+            {coverProgress && <span className="muted small num" role="status">{coverProgress.done} of {coverProgress.total}…</span>}
           </div>
-        </div>
-      )}
-
-      {/* Importing */}
-      {tab !== 'steam' && stage === 'importing' && (
-        <div style={panel}>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: 14 }}>
-            {enrichStatus ? 'Fetching artwork from MyAnimeList…' : 'Importing…'}
-          </p>
-          <div style={{ height: 4, background: 'var(--bg-base)', marginBottom: 8 }}>
-            <div style={{ height: '100%', width: `${enrichStatus ? Math.round((enrichStatus.current / enrichStatus.total) * 100) : progress}%`, background: active.accent, transition: 'width 0.1s ease' }} />
-          </div>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: active.accent, letterSpacing: '0.05em' }}>
-            {enrichStatus ? `${enrichStatus.current} / ${enrichStatus.total}` : `${progress}%`}
-          </p>
-        </div>
-      )}
-
-      {/* Done */}
-      {tab !== 'steam' && stage === 'done' && result && (
-        <div style={{ ...panel, borderTopColor: '#22c55e' }}>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: 10 }}>Import Complete</p>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 28, fontWeight: 900, color: '#22c55e', letterSpacing: '0.02em', marginBottom: 6, lineHeight: 1 }}>{result.imported} entries added</p>
-          {result.skipped > 0 && <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em', marginBottom: 16 }}>{result.skipped} skipped — already in database</p>}
-          <button onClick={reset}
-            style={{ padding: '8px 16px', background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-dim)', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', cursor: 'pointer', marginTop: result.skipped > 0 ? 0 : 16 }}>
-            Import Another
-          </button>
-        </div>
-      )}
-
-      {/* Utility tools */}
-      <div style={{ borderTop: '1px solid var(--border-dim)', paddingTop: 24, marginTop: 12 }}>
-        <div style={card}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: '0 0 6px' }}>FETCH MISSING COVERS</h2>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.7, margin: '0 0 14px' }}>
-            Looks up cover art for any entry still missing one, via the built-in catalog search.
-          </p>
-          <button onClick={runBackfill} disabled={busy}
-            style={{ padding: '10px 18px', fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 700, letterSpacing: '0.05em', color: ACCENT, background: `${ACCENT}22`, border: `1px solid ${ACCENT}`, borderLeft: `3px solid ${ACCENT}`, cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.6 : 1 }}>Fetch Covers</button>
-          {coverProgress && <span style={{ marginLeft: 12, fontFamily: 'var(--font-body)', fontSize: 12, color: ACCENT }}>{coverProgress.done}/{coverProgress.total}…</span>}
-        </div>
-        {note && <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-mid)', letterSpacing: '0.02em' }}>{note}</p>}
+          {note && <p role="status" style={{ fontSize: 14, color: 'var(--text-mid)', margin: '12px 0 0' }}>{note}</p>}
+        </section>
       </div>
     </div>
   )

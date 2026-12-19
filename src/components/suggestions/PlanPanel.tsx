@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { ink, accentVar } from '@/components/ui/accent'
 import Link from 'next/link'
 import type { Entry } from '@/types/database'
 import { HOBBY_MAP, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
@@ -25,25 +26,12 @@ const weeksText = (days: number) => {
   return `${w} weeks`
 }
 
-const field: React.CSSProperties = {
-  height: 40, background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: `2px solid ${ACCENT}66`,
-  padding: '0 10px', color: 'var(--text-hi)', fontFamily: 'var(--font-body)', fontSize: 16, outline: 'none',
-}
-const fieldLabel: React.CSSProperties = { display: 'block', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)', margin: '0 0 10px' }
-const hint: React.CSSProperties = { fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', margin: '10px 0 0', lineHeight: 1.5 }
-const body: React.CSSProperties = { fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--text-mid)', lineHeight: 1.55, margin: 0 }
+const fieldLabel: React.CSSProperties = { display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)', margin: '0 0 10px' }
+const hint: React.CSSProperties = { fontSize: 13, color: 'var(--text-dim)', margin: '10px 0 0', lineHeight: 1.5 }
+const body: React.CSSProperties = { fontSize: 15, color: 'var(--text-mid)', lineHeight: 1.55, margin: 0 }
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={on}
-      style={{
-        minHeight: 32, padding: '0 11px', fontFamily: 'var(--font-body)', fontSize: 13.5, fontWeight: on ? 600 : 500, cursor: 'pointer',
-        background: on ? `${ACCENT}22` : 'transparent', border: `1px solid ${on ? ACCENT : 'var(--border-dim)'}`,
-        color: on ? ACCENT : 'var(--text-mid)', transition: 'var(--t-fast)', whiteSpace: 'nowrap',
-      }}>
-      {children}
-    </button>
-  )
+  return <button type="button" className="chip" onClick={onClick} aria-pressed={on}>{children}</button>
 }
 
 /** Today to the goal date as one bar: a segment per item, then what is left over. */
@@ -58,7 +46,7 @@ function PlanBar({ plan, goal }: { plan: Plan; goal: string }) {
             style={{ width: `${(it.hours / total) * 100}%`, background: HOBBY_MAP[it.entry.hobby_category]?.accent ?? ACCENT }} />
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', marginTop: 5 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 13, color: 'var(--text-dim)', marginTop: 5 }}>
         <span>Today</span>
         <span>{formatDay(goal)}</span>
       </div>
@@ -71,18 +59,18 @@ function ItemRow({ item, index, children }: { item: PlanItem; index: number; chi
   const hobby = HOBBY_MAP[e.hobby_category]
   const accent = hobby?.accent ?? ACCENT
   return (
-    <li className="plan-row" style={{ borderLeftColor: accent }}>
+    <li className="plan-row" style={accentVar(accent)}>
       <span style={{ width: 24, textAlign: 'center', fontFamily: 'var(--font-mono)', fontSize: 18, color: 'var(--text-mid)' }}>
         <span className="sr-only">Number </span>{index + 1}
       </span>
       <Cover url={e.cover_url} title={e.title} accent={accent} size="sm" />
       <div style={{ minWidth: 0 }}>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 16, fontWeight: 700, lineHeight: 1.3, color: 'var(--text-hi)', margin: '0 0 6px', overflowWrap: 'anywhere' }}>{e.title}</p>
+        <p style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3, color: 'var(--text-hi)', margin: '0 0 6px', overflowWrap: 'anywhere' }}>{e.title}</p>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 6 }}>
           <Tag color={accent}>{hobby?.label}</Tag>
           {item.carried && <Tag color={STATUS_COLORS.in_progress}>{statusLabelFor(hobby, 'in_progress')}</Tag>}
         </div>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', margin: 0 }}>
+        <p style={{ fontSize: 14, color: 'var(--text-mid)', margin: 0 }}>
           {fmtHours(item.hours)} {item.carried ? 'left' : 'long'}, {item.start === item.end ? `on ${formatDayShort(item.end)}` : `${formatDayShort(item.start)} to ${formatDayShort(item.end)}`}
         </p>
       </div>
@@ -189,7 +177,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
             <Btn onClick={remove} disabled={busy}>Remove Plan</Btn>
           </div>
         }>
-        <dl className="month-strip" style={{ borderLeftColor: ACCENT, marginBottom: 16 }}>
+        <dl className="figures" style={{ marginBottom: 16 }}>
           <div><dt>Finished</dt><dd>{progress.finished.length} of {progress.total}</dd></div>
           <div><dt>Hours logged</dt><dd>{progress.hoursLogged}</dd></div>
           <div><dt>Hours planned by now</dt><dd>{progress.hoursExpected}</dd></div>
@@ -243,7 +231,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <input id="plan-hours" type="number" min={0.5} max={100} step={0.5} value={hours}
               onChange={(e) => setHours(Math.max(0.5, Math.min(100, Number(e.target.value) || 0.5)))}
-              style={{ ...field, width: 92 }} />
+              className="input" style={{ width: 92 }} />
             {paceHours > 0 && <Chip on={hours === paceHours} onClick={() => setHours(paceHours)}>Your pace, {paceHours}h</Chip>}
             {windowHours > 0 && <Chip on={hours === windowHours} onClick={() => setHours(windowHours)}>Your windows, {windowHours}h</Chip>}
             {[3, 7, 14].filter((h) => h !== paceHours && h !== windowHours).map((h) => (
@@ -260,7 +248,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
           <label htmlFor="plan-goal" style={fieldLabel}>Be done by</label>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <input id="plan-goal" type="date" min={addDays(today, 1)} value={goal} onChange={(e) => { if (e.target.value) setGoal(e.target.value) }}
-              style={{ ...field, width: 'auto' }} />
+              className="input" style={{ width: 'auto' }} />
             {presets.map((p) => <Chip key={p.label} on={goal === p.date} onClick={() => setGoal(p.date)}>{p.label}</Chip>)}
           </div>
           <p style={hint}>
@@ -272,16 +260,9 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
       </div>
 
       <div style={{ marginBottom: 16 }}>
-        <div className="tab-row" role="tablist" aria-label="How to fill the time" style={{ marginBottom: 8 }}>
+        <div className="chips" role="tablist" aria-label="How to fill the time" style={{ marginBottom: 8 }}>
           {PLAN_MODES.map((m) => (
-            <button key={m.id} role="tab" aria-selected={mode === m.id} onClick={() => setMode(m.id)}
-              style={{
-                minHeight: 38, padding: '0 14px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: mode === m.id ? 600 : 500, cursor: 'pointer',
-                background: mode === m.id ? `${ACCENT}22` : 'transparent', border: `1px solid ${mode === m.id ? ACCENT : 'var(--border-dim)'}`,
-                color: mode === m.id ? ACCENT : 'var(--text-mid)', transition: 'var(--t-fast)',
-              }}>
-              {m.label}
-            </button>
+            <button key={m.id} type="button" role="tab" className="chip" aria-selected={mode === m.id} onClick={() => setMode(m.id)}>{m.label}</button>
           ))}
         </div>
         <p style={{ ...hint, margin: 0 }}>{PLAN_MODES.find((m) => m.id === mode)!.blurb}</p>
@@ -297,7 +278,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
         </Empty>
       ) : (
         <>
-          <div style={{ padding: '14px 16px', background: 'var(--bg-base)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`, marginBottom: 14 }}>
+          <div style={{ padding: '14px 16px', background: 'var(--bg-base)', border: '1px solid var(--border-dim)', marginBottom: 14 }}>
             <p style={{ ...body, color: 'var(--text-hi)', marginBottom: 12 }}>
               {plan.items.length} {plan.items.length === 1 ? 'thing' : 'things'} finished by {formatDay(plan.finishBy)}
               {plan.spareDays > 0 ? `, ${weeksText(plan.spareDays)} before your date` : ''}.
@@ -331,7 +312,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
             <p style={hint}>
               {left.size} left out.{' '}
               <button type="button" onClick={() => setLeft(new Set())}
-                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-hi)', textDecoration: 'underline' }}>
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, color: 'var(--text-hi)', textDecoration: 'underline' }}>
                 Put {left.size === 1 ? 'it' : 'them'} back
               </button>
             </p>
@@ -344,7 +325,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
           <Btn color={ACCENT} filled onClick={save} disabled={busy || saved === undefined}>
             {busy ? 'Saving…' : saved ? 'Replace Saved Plan' : 'Save This Plan'}
           </Btn>
-          <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', flex: '1 1 220px', lineHeight: 1.5 }}>
+          <span style={{ fontSize: 13, color: 'var(--text-dim)', flex: '1 1 220px', lineHeight: 1.5 }}>
             Saving keeps this list and counts what you finish and log against it from today. Nothing in your library changes.
           </span>
         </div>

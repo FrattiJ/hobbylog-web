@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { accentVar, ink } from '@/components/ui/accent'
 import { Plus, Trash2, Target, Check, Search } from 'lucide-react'
 import type { Exercise, GoalMetric } from '@/types/fitness'
 import { createGoal, deleteGoal, evaluateGoals, isBodyweightMetric, setGoalAchieved, type GoalProgress } from '@/lib/fitness/db'
@@ -87,13 +88,13 @@ export default function GoalsPanel({ exercises }: { exercises: Exercise[] }) {
 
           return (
             <div key={goal.id} style={{
-              border: '1px solid var(--border-dim)', borderLeft: `3px solid ${color}`,
+              border: '1px solid var(--border-dim)',
               background: 'var(--bg-card)', padding: '12px 14px', marginBottom: 8,
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, color: 'var(--text-hi)' }}>
-                    {done ? <Check size={13} style={{ color: '#22c55e' }} /> : <Target size={13} style={{ color: ACCENT }} />}
+                    {done ? <Check size={13} className="ink" style={{ ...accentVar('#22c55e') }} /> : <Target size={13} style={{ color: ink(ACCENT) }} />}
                     {goal.name}
                   </div>
                   <Label style={{ marginTop: 4 }}>
@@ -121,7 +122,7 @@ export default function GoalsPanel({ exercises }: { exercises: Exercise[] }) {
                   <div style={{ flex: 1, height: 5, background: 'var(--bg-base)', border: '1px solid var(--border-dim)' }}>
                     <div style={{ width: `${pct}%`, height: '100%', background: color, transition: 'width 0.4s ease' }} />
                   </div>
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-mid)', whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-mid)', whiteSpace: 'nowrap' }}>
                     {current == null ? '—' : fmtGoalValue(goal.metric, current)} / {fmtGoalValue(goal.metric, goal.target)}
                   </span>
                 </div>

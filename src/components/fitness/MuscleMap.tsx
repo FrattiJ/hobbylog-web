@@ -49,7 +49,7 @@ export function MuscleMap({ session, width = 190 }: { session: SessionMuscles; w
       {[{ label: 'Front', pieces: BODY_FRONT }, { label: 'Back', pieces: BODY_BACK }].map((f) => (
         <div key={f.label}>
           <Figure pieces={f.pieces} session={session} />
-          <div aria-hidden="true" style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', textAlign: 'center', marginTop: 2 }}>
+          <div aria-hidden="true" style={{ fontSize: 12, color: 'var(--text-dim)', textAlign: 'center', marginTop: 2 }}>
             {f.label}
           </div>
         </div>
@@ -91,10 +91,8 @@ export function SessionMusclesPanel({ work, width }: { work: SessionWork[]; widt
             <Label style={{ marginBottom: 7 }}>Muscles worked</Label>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {main.map((t) => (
-                <li key={t.muscle} style={{
-                  display: 'grid', gridTemplateColumns: 'minmax(84px, auto) 1fr auto', alignItems: 'center',
-                  gap: 10, marginBottom: 5, fontFamily: 'var(--font-body)', fontSize: 14,
-                }}>
+                <li key={t.muscle} style={{ display: 'grid', gridTemplateColumns: 'minmax(84px, auto) 1fr auto', alignItems: 'center',
+                  gap: 10, marginBottom: 5, fontSize: 14 }}>
                   <span style={{ color: 'var(--text-hi)' }}>{MUSCLE_LABELS[t.muscle]}</span>
                   <span aria-hidden="true" style={{ height: 6, background: 'var(--bg-base)', border: '1px solid var(--border-dim)' }}>
                     <span style={{ display: 'block', height: '100%', width: `${Math.round(t.intensity * 100)}%`, background: ACCENT, opacity: shade(t.intensity) }} />
@@ -112,13 +110,13 @@ export function SessionMusclesPanel({ work, width }: { work: SessionWork[]; widt
         )}
 
         {assist.length > 0 && (
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.55, margin: '8px 0 0' }}>
+          <p style={{ fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.55, margin: '8px 0 0' }}>
             Also involved: {assist.map((t) => MUSCLE_LABELS[t.muscle]).join(', ')}
           </p>
         )}
 
         {session.unmapped.length > 0 && (
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.55, margin: '8px 0 0' }}>
+          <p style={{ fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.55, margin: '8px 0 0' }}>
             Not on the map: {session.unmapped.join(', ')}. Give {session.unmapped.length === 1 ? 'it' : 'them'} a
             muscle under Routines, Your Exercises.
           </p>

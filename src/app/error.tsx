@@ -1,6 +1,7 @@
 'use client' // Error boundaries must be Client Components
 
 import { useEffect } from 'react'
+import { accentVar } from '@/components/ui/accent'
 
 // Root error boundary — renders inside the layout, so the nav stays put while a
 // page segment recovers. Next 16 passes `unstable_retry` (not `reset`).
@@ -11,22 +12,15 @@ export default function Error({ error, unstable_retry }: {
   useEffect(() => { console.error(error) }, [error])
 
   return (
-    <div style={{ minHeight: '70vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-      <div style={{ maxWidth: 460, width: '100%', background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: '3px solid #f15959', padding: 28 }}>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#f15959', letterSpacing: '0.08em', margin: '0 0 8px' }}>Something went wrong</p>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 900, color: 'var(--text-hi)', letterSpacing: '0.02em', margin: '0 0 10px' }}>Something broke</h1>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-mid)', lineHeight: 1.6, margin: '0 0 20px' }}>
-          That view hit an unexpected error. Your data is safe — try again, and if it keeps happening, send a note from Settings → Feedback.
+    <div className="page narrow" style={{ minHeight: '70vh', display: 'flex', alignItems: 'center' }}>
+      <div className="card" role="alert" style={{ width: '100%', padding: 28 }}>
+        <h1 className="card-title" style={{ fontSize: 20 }}>Something broke</h1>
+        <p style={{ fontSize: 15, color: 'var(--text-mid)', lineHeight: 1.6, margin: '10px 0 20px' }}>
+          That view hit an unexpected error. Your data is safe. Try again, and if it keeps happening, send a note from Settings, Feedback.
         </p>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button onClick={() => unstable_retry()}
-            style={{ padding: '9px 18px', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', color: '#a577f2', background: '#a577f222', border: '1px solid #a577f2', borderLeft: '3px solid #a577f2', cursor: 'pointer' }}>
-            Try Again
-          </button>
-          <button onClick={() => { window.location.href = '/' }}
-            style={{ padding: '9px 18px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', color: 'var(--text-dim)', background: 'transparent', border: '1px solid var(--border-dim)', cursor: 'pointer' }}>
-            Go to Dashboard
-          </button>
+          <button type="button" className="btn btn-primary" onClick={() => unstable_retry()}>Try Again</button>
+          <button type="button" className="btn" onClick={() => { window.location.href = '/' }}>Go Home</button>
         </div>
       </div>
     </div>

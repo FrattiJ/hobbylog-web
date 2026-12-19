@@ -22,7 +22,7 @@ import { HOBBY_MAP, STATUS_COLORS, STATUS_LABELS, HOBBIES } from '@/lib/hobbies'
 import type { Entry, HobbyCategory } from '@/types/database'
 import { useHobbies } from '@/components/HobbyContext'
 import { useToast } from '@/components/Toast'
-import { CLIP } from '@/components/MechCard'
+import { accentVar } from '@/components/ui/accent'
 import { Panel, Tag, Btn, Reasons, ScoreBar, Empty, Cover, Suggestion } from './ui'
 import { readParamOneOf, useUrlParams } from '@/lib/urlState'
 import { todayIso } from '@/lib/format'
@@ -272,11 +272,10 @@ export default function SuggestionsPage() {
 
   if (loading) {
     return (
-      <div className="page" style={{ maxWidth: 1100, margin: '0 auto' }}>
+      <div className="page medium" aria-busy="true" aria-label="Loading">
+        <div className="page-head"><h1 className="page-title">What Next</h1></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="mech-skeleton" style={{ height: 96, clipPath: CLIP, animationDelay: `${i * 80}ms` }} />
-          ))}
+          {[...Array(4)].map((_, i) => <div key={i} className="mech-skeleton" style={{ height: 96, animationDelay: `${i * 80}ms` }} />)}
         </div>
       </div>
     )
@@ -285,19 +284,19 @@ export default function SuggestionsPage() {
   const activeMode = MODES.find((m) => m.id === mode)!
 
   return (
-    <div className="page" style={{ maxWidth: 1100, margin: '0 auto' }}>
-      <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: 0 }}>
-          WHAT NEXT
-        </h1>
+    <div className="page medium">
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">What Next</h1>
+          <p className="page-sub">Built only from your own library: what you finish, what you drop, how long things take you.</p>
+        </div>
       </div>
 
       {entries.length < 5 ? (
         <Panel accent="#a577f2" title="Not enough history yet">
           <Empty>
-            Suggestions are built entirely from your own library — what you finish, what you
-            drop, how long things take you.<br />
-            Log a few more titles (and rate the ones you&apos;ve finished) and this page comes alive.
+            Suggestions come entirely from your own library.<br />
+            Log a few more titles, and rate the ones you have finished, and this page fills in.
           </Empty>
         </Panel>
       ) : (
@@ -307,10 +306,10 @@ export default function SuggestionsPage() {
 
           {/* ── Missing-data nudge ── */}
           {missingData > 0 && (
-            <div style={{ marginBottom: 20, background: 'var(--bg-card)', border: '1px solid #d9770644', borderLeft: '2px solid #d97706', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', margin: 0, lineHeight: 1.5, flex: '1 1 260px' }}>
+            <div className="card" style={{ marginBottom: 20, padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
+              <p style={{ fontSize: 14, color: 'var(--text-mid)', margin: 0, lineHeight: 1.5, flex: '1 1 260px' }}>
                 {enriching
-                  ? `Looking up genres — ${enriching.done} of ${enriching.total}…`
+                  ? `Looking up genres: ${enriching.done} of ${enriching.total}…`
                   : `${missingData} ${missingData === 1 ? 'entry has' : 'entries have'} no genre data, so the engine is working blind on ${missingData === 1 ? 'it' : 'them'}.`}
               </p>
               <Btn color="#d97706" filled onClick={runEnrich} disabled={!!enriching}>
@@ -320,8 +319,8 @@ export default function SuggestionsPage() {
           )}
 
           {/* ── Mode + category selector ── */}
-          <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="tab-row" role="tablist" aria-label="What to suggest" style={{ flex: '1 1 auto', minWidth: 0 }}>
+          <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <div className="tabs" role="tablist" aria-label="What to suggest" style={{ flex: '1 1 auto', minWidth: 0, marginBottom: 0 }}>
               {MODES.map((m) => {
                 const on = mode === m.id
                 const Icon = m.icon
@@ -329,22 +328,14 @@ export default function SuggestionsPage() {
                   : m.id === 'time' ? fits.filter((f) => f.fit === 'finish').length
                   : m.id === 'triage' ? stalled.length : null
                 return (
-                  <button key={m.id} role="tab" aria-selected={on} onClick={() => setMode(m.id)}
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 8, minHeight: 40, padding: '0 14px',
-                      fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: on ? 600 : 500,
-                      background: on ? `${m.accent}22` : 'transparent',
-                      border: `1px solid ${on ? m.accent : 'var(--border-dim)'}`,
-                      color: on ? m.accent : 'var(--text-mid)', cursor: 'pointer', transition: 'var(--t-fast)',
-                    }}>
-                    <Icon size={15} aria-hidden="true" /> {m.label}
-                    {count ? <span style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-dim)' }}>{count}</span> : null}
+                  <button key={m.id} type="button" role="tab" className="tab" aria-selected={on} onClick={() => setMode(m.id)}>
+                    <Icon size={16} aria-hidden="true" /> {m.label}
+                    {count ? <span className="count">{count}</span> : null}
                   </button>
                 )
               })}
             </div>
-            <select aria-label="Filter by hobby" value={category} onChange={(e) => { setCategory(e.target.value as HobbyCategory | 'all'); setCandidates(null) }}
-              style={{ height: 40, background: 'var(--bg-card)', border: '1px solid var(--border-dim)', color: 'var(--text-mid)', fontFamily: 'var(--font-body)', fontSize: 14, padding: '0 10px', cursor: 'pointer' }}>
+            <select aria-label="Filter by hobby" className={`select select-tool${category !== 'all' ? ' on' : ''}`} value={category} onChange={(e) => { setCategory(e.target.value as HobbyCategory | 'all'); setCandidates(null) }}>
               <option value="all">All hobbies</option>
               {entryHobbies.map((h) => <option key={h.id} value={h.id}>{h.pluralLabel}</option>)}
             </select>
@@ -380,48 +371,33 @@ export default function SuggestionsPage() {
                 {occurrences.map((o, i) => {
                   const on = slot === i
                   return (
-                    <button key={`${o.window.id}-${o.start.toISOString()}`} onClick={() => setSlot(i)}
-                      style={{
-                        padding: '7px 12px', textAlign: 'left', cursor: 'pointer',
-                        background: on ? '#d9770622' : 'transparent',
-                        border: `1px solid ${on ? '#d97706' : 'var(--border-dim)'}`,
-                        color: on ? '#d97706' : 'var(--text-dim)',
-                      }}>
-                      <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.02em' }}>
-                        {o.isNow ? 'Right Now' : whenLabel(o, now)}
-                      </span>
-                      <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 12, opacity: 0.8, marginTop: 2 }}>
+                    <button key={`${o.window.id}-${o.start.toISOString()}`} type="button" className="chip slot" aria-pressed={on} onClick={() => setSlot(i)}>
+                      <span style={{ fontWeight: 600 }}>{o.isNow ? 'Right now' : whenLabel(o, now)}</span>
+                      <span className="slot-sub">
                         {fmtHours(o.hoursLeft)}{o.isNow ? ' left' : ''} · {windowTitle(o.window)}
                       </span>
                     </button>
                   )
                 })}
-                <button onClick={() => setSlot(null)}
-                  style={{
-                    padding: '7px 12px', textAlign: 'left', cursor: 'pointer',
-                    background: chosen == null ? '#d9770622' : 'transparent',
-                    border: `1px solid ${chosen == null ? '#d97706' : 'var(--border-dim)'}`,
-                    color: chosen == null ? '#d97706' : 'var(--text-dim)',
-                  }}>
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.02em' }}>Some Other Time</span>
-                  <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 12, opacity: 0.8, marginTop: 2 }}>say how long</span>
+                <button type="button" className="chip slot" aria-pressed={chosen == null} onClick={() => setSlot(null)}>
+                  <span style={{ fontWeight: 600 }}>Some other time</span>
+                  <span className="slot-sub">Say how long</span>
                 </button>
               </div>
 
               {chosen == null && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em' }}>I Have</span>
-                  <input type="number" min={0.25} max={24} step={0.25} value={manualHours} aria-label="Hours I have"
-                    onChange={(e) => setManualHours(Math.max(0.25, Math.min(24, Number(e.target.value) || 0.25)))}
-                    style={{ width: 86, background: 'var(--bg-base)', border: '1px solid var(--border-dim)', borderLeft: '2px solid #d9770666', padding: '7px 9px', color: 'var(--text-hi)', fontFamily: 'var(--font-body)', fontSize: 13, outline: 'none' }} />
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em' }}>Hours</span>
+                  <label className="label" htmlFor="sg-hours">I have</label>
+                  <input id="sg-hours" className="input input-sm input-num" type="number" min={0.25} max={24} step={0.25} value={manualHours}
+                    onChange={(e) => setManualHours(Math.max(0.25, Math.min(24, Number(e.target.value) || 0.25)))} style={{ width: 86 }} />
+                  <span className="muted small">hours</span>
                 </div>
               )}
 
               {windows.length === 0 && (
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: '0 0 16px', lineHeight: 1.7, letterSpacing: '0.02em' }}>
+                <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 16px', lineHeight: 1.7 }}>
                   No weekly windows declared, so this is a one-off answer. Set them up in{' '}
-                  <Link href="/settings" style={{ color: '#d97706' }}>Settings &rarr; Hobby Time</Link>.
+                  <Link href="/settings" className="ink" style={{ ...accentVar('#d97706') }}>Settings &rarr; Hobby Time</Link>.
                 </p>
               )}
 
@@ -477,8 +453,8 @@ export default function SuggestionsPage() {
               }>
               {finding ? (
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '32px 0' }}>
-                  <Loader2 size={15} style={{ color: '#22c55e', animation: 'spin 1s linear infinite' }} />
-                  <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em' }}>
+                  <Loader2 size={15} className="ink" style={{ animation: 'spin 1s linear infinite', ...accentVar('#22c55e') }} />
+                  <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>
                     Searching the Catalogs
                   </span>
                 </div>
@@ -499,19 +475,19 @@ export default function SuggestionsPage() {
                 </div>
               )}
               {borrowed.length > 0 && (
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#099bbe', margin: '0 0 14px', letterSpacing: '0.02em', lineHeight: 1.7 }}>
+                <p className="ink" style={{ fontSize: 12, margin: '0 0 14px', lineHeight: 1.7, ...accentVar('#099bbe') }}>
                   You haven&apos;t finished anything in {listCats(borrowed)} yet, so those are
                   matched on the genres you finish everywhere else.
                 </p>
               )}
               {skipped.length > 0 && (
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: '0 0 14px', letterSpacing: '0.02em', lineHeight: 1.7 }}>
+                <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 14px', lineHeight: 1.7 }}>
                   Nothing asked for {listCats(skipped)} — no finished, rated or genre-tagged
                   entries anywhere to go on yet.
                 </p>
               )}
               {problems.length > 0 && (
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#d97706', margin: '14px 0 0', letterSpacing: '0.02em', lineHeight: 1.7 }}>
+                <p className="ink" style={{ fontSize: 12, margin: '14px 0 0', lineHeight: 1.7, ...accentVar('#d97706') }}>
                   Some catalogs didn&apos;t answer: {problems.join(' · ')}. Results below are
                   partial — try Refresh.
                 </p>
@@ -578,24 +554,15 @@ function ProfileStrip({ profile, windows }: { profile: TasteProfile; windows: Ti
   ]
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 20 }}>
+    <dl className="figures" style={{ marginBottom: 20 }}>
       {cells.map((c) => (
-        <div key={c.label} style={{ padding: '1px', clipPath: CLIP, background: `${c.accent}44` }}>
-          <div style={{ background: 'var(--bg-card)', clipPath: CLIP, padding: '14px 16px', position: 'relative', height: '100%' }}>
-            <div style={{ position: 'absolute', top: 0, left: 0, width: 12, height: 12, background: c.accent, clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 500, color: 'var(--text-dim)', margin: '0 0 8px' }}>
-              {c.label}
-            </p>
-            <p style={{ fontFamily: 'var(--font-mono)', fontSize: 26, color: 'var(--text-hi)', lineHeight: 1, margin: '0 0 6px', textTransform: 'capitalize' }}>
-              {c.value}
-            </p>
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', margin: 0, lineHeight: 1.4 }}>
-              {c.sub}
-            </p>
-          </div>
+        <div key={c.label}>
+          <dt>{c.label}</dt>
+          <dd style={{ textTransform: 'capitalize', overflowWrap: 'anywhere' }}>{c.value}</dd>
+          <span className="fig-note">{c.sub}</span>
         </div>
       ))}
-    </div>
+    </dl>
   )
 }
 
@@ -603,7 +570,7 @@ function ProfileStrip({ profile, windows }: { profile: TasteProfile; windows: Ti
 
 function Note({ icon: Icon, children }: { icon: typeof Sparkles; children: React.ReactNode }) {
   return (
-    <p style={{ display: 'flex', gap: 7, fontFamily: 'var(--font-body)', fontSize: 14, color: '#d97706', margin: 0, lineHeight: 1.45 }}>
+    <p className="ink" style={{ display: 'flex', gap: 7, fontSize: 14, margin: 0, lineHeight: 1.45, ...accentVar('#d97706') }}>
       <Icon size={15} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
       <span>{children}</span>
     </p>
@@ -673,7 +640,7 @@ function FitRow({ pick, busy, onStart, onOpen }: {
         {e.status === 'backlog' && <Btn color={fitColor} filled onClick={onStart} disabled={busy}>Start</Btn>}
         <Btn onClick={onOpen}>Open</Btn>
       </>}>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', margin: 0, lineHeight: 1.45 }}>
+      <p style={{ fontSize: 14, color: 'var(--text-mid)', margin: 0, lineHeight: 1.45 }}>
         {pick.reason}
       </p>
     </Suggestion>
@@ -745,14 +712,14 @@ function WhyPanel({ profile, category, entryHobbies }: {
   return (
     <div style={{ marginTop: 24 }}>
       <button onClick={() => setOpen((o) => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-dim)', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.08em', cursor: 'pointer' }}>
+        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-dim)', fontSize: 12, cursor: 'pointer' }}>
         <RefreshCw size={12} /> {open ? 'Hide' : 'Show'} what the engine thinks it knows
       </button>
 
       {open && (
         <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 16 }}>
           {profile.lengthSensitivity > 0.05 && (
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#d97706', margin: 0, letterSpacing: '0.02em', lineHeight: 1.6 }}>
+            <p className="ink" style={{ fontSize: 12, margin: 0, lineHeight: 1.6, ...accentVar('#d97706') }}>
               Your reviews complain about things running long more often than they praise tight
               pacing, so long titles are marked down a little beyond what your finish rate alone
               would say.
@@ -772,16 +739,16 @@ function WhyPanel({ profile, category, entryHobbies }: {
                   : `Only ${t.sample} decided ${t.sample === 1 ? 'item' : 'items'} — not enough to be confident yet`}>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 22 }}>
                   <div>
-                    <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 10px' }}>
+                    <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 10px' }}>
                       Genre Affinity
                     </p>
                     {top.length === 0 ? (
-                      <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: 0 }}>No genre data yet.</p>
+                      <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: 0 }}>No genre data yet.</p>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {[...top, ...bottom.filter((b) => !top.includes(b))].map((g) => (
                           <div key={g.tag} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textTransform: 'capitalize' }}>
+                            <span style={{ fontSize: 12, color: 'var(--text-dim)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textTransform: 'capitalize' }}>
                               {g.tag}
                             </span>
                             {/* Centre-anchored bar: right of centre is a yes, left is a no. */}
@@ -794,7 +761,7 @@ function WhyPanel({ profile, category, entryHobbies }: {
                                 background: g.score >= 0 ? accent : '#f15959',
                               }} />
                             </div>
-                            <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', width: 44, textAlign: 'right', flexShrink: 0 }}>
+                            <span style={{ fontSize: 12, color: 'var(--text-dim)', width: 44, textAlign: 'right', flexShrink: 0 }}>
                               {g.finished}✓ {g.abandoned}✕
                             </span>
                           </div>
@@ -804,11 +771,11 @@ function WhyPanel({ profile, category, entryHobbies }: {
                   </div>
 
                   <div>
-                    <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 10px' }}>
+                    <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 10px' }}>
                       Finish Rate by Length
                     </p>
                     {buckets.length === 0 ? (
-                      <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: 0 }}>No length data yet.</p>
+                      <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: 0 }}>No length data yet.</p>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                         {buckets.map((b) => {
@@ -816,25 +783,25 @@ function WhyPanel({ profile, category, entryHobbies }: {
                           const rate = b.raw ?? 0
                           return (
                             <div key={b.label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', width: 62, flexShrink: 0 }}>{b.label}</span>
+                              <span style={{ fontSize: 12, color: 'var(--text-dim)', width: 62, flexShrink: 0 }}>{b.label}</span>
                               <div style={{ flex: 1, height: 5, background: 'var(--bg-base)', border: '1px solid var(--border-dim)' }}>
                                 <div style={{ height: '100%', width: `${Math.round(rate * 100)}%`, background: rate >= 0.5 ? accent : '#f15959' }} />
                               </div>
-                              <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', width: 56, textAlign: 'right', flexShrink: 0 }}>
+                              <span style={{ fontSize: 12, color: 'var(--text-dim)', width: 56, textAlign: 'right', flexShrink: 0 }}>
                                 {Math.round(rate * 100)}% of {n}
                               </span>
                             </div>
                           )
                         })}
                         {t.medianFinishedHours != null && (
-                          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: '4px 0 0', letterSpacing: '0.02em', lineHeight: 1.6 }}>
+                          <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '4px 0 0', lineHeight: 1.6 }}>
                             Median finished: {hrs(t.medianFinishedHours)}
                             {t.longestFinishedHours != null && ` · longest: ${hrs(t.longestFinishedHours)}`}
                             {t.abandonedMedianHours != null && ` · median abandoned: ${hrs(t.abandonedMedianHours)}`}
                           </p>
                         )}
                         {t.ongoing && t.ongoing.finished + t.ongoing.abandoned > 0 && (
-                          <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: 0, letterSpacing: '0.02em' }}>
+                          <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: 0 }}>
                             Still-airing shows: finished {t.ongoing.finished} of {t.ongoing.finished + t.ongoing.abandoned}
                           </p>
                         )}
@@ -846,7 +813,7 @@ function WhyPanel({ profile, category, entryHobbies }: {
             )
           })}
           {profile.ratingBaseline && profile.ratingBaseline.count >= 5 && (
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: 0, letterSpacing: '0.02em', lineHeight: 1.7 }}>
+            <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: 0, lineHeight: 1.7 }}>
               Your ratings average {Math.round(profile.ratingBaseline.mean * 10) / 10}/10 across{' '}
               {profile.ratingBaseline.count} items (spread ±{Math.round(profile.ratingBaseline.sd * 10) / 10}).
               Scores are read against your own scale, not against 10 — an 8 from someone who rates

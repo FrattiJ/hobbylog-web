@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { accentVar, ink } from '@/components/ui/accent'
 import { ArrowLeftRight, Search } from 'lucide-react'
 import type { Exercise } from '@/types/fitness'
 import type { CatalogExercise } from '@/lib/fitness/catalog'
@@ -175,11 +176,11 @@ export default function SwapExercise({ target, mine, inSession, onPick, onTarget
         <p style={{ fontSize: 15, color: 'var(--text-hi)', margin: '0 0 4px', fontWeight: 600 }}>
           Which muscle does it mainly work?
         </p>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.55, margin: '0 0 14px' }}>
+        <p style={{ fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.55, margin: '0 0 14px' }}>
           Pick the closest one and you&apos;ll get exercises that train the same thing. It&apos;s saved
           to {target.name}, so you only answer this once.
         </p>
-        {error && <p style={{ color: '#f15959', fontSize: 13, marginBottom: 10 }}>{error}</p>}
+        {error && <p className="ink" style={{ fontSize: 13, marginBottom: 10, ...accentVar('#f15959') }}>{error}</p>}
         <MuscleChooser value={muscle} onChoose={saveMuscle} disabled={busy} />
         {muscle && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
@@ -195,7 +196,7 @@ export default function SwapExercise({ target, mine, inSession, onPick, onTarget
   return (
     <Modal title={title} onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', margin: 0, lineHeight: 1.5 }}>
+        <p style={{ fontSize: 14, color: 'var(--text-mid)', margin: 0, lineHeight: 1.5 }}>
           Other ways to train your{' '}
           <strong style={{ color: 'var(--text-hi)', fontWeight: 600 }}>{MUSCLE_LABELS[muscle].toLowerCase()}</strong>
           {use.source === 'guess' && <span style={{ color: 'var(--text-dim)' }}> (guessed from the name)</span>}
@@ -228,7 +229,7 @@ export default function SwapExercise({ target, mine, inSession, onPick, onTarget
         </div>
       )}
 
-      {error && <p style={{ color: '#f15959', fontSize: 13, marginTop: 10 }}>{error}</p>}
+      {error && <p className="ink" style={{ fontSize: 13, marginTop: 10, ...accentVar('#f15959') }}>{error}</p>}
 
       <div style={{ maxHeight: '50vh', overflowY: 'auto', marginTop: 14 }}>
         {ownedShown.length > 0 && (
@@ -272,7 +273,7 @@ export default function SwapExercise({ target, mine, inSession, onPick, onTarget
         )}
       </div>
 
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.55, margin: '14px 0 0' }}>
+      <p style={{ fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.55, margin: '14px 0 0' }}>
         This only changes today&apos;s session. Sets are logged against the exercise you pick, and your
         routine keeps {target.name}.
       </p>
@@ -304,7 +305,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
         fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 500,
         background: on ? `${ACCENT}22` : 'transparent',
         border: `1px solid ${on ? ACCENT : 'var(--border-dim)'}`,
-        color: on ? ACCENT : 'var(--text-mid)', transition: 'var(--t-fast)',
+        color: on ? ink(ACCENT) : 'var(--text-mid)', transition: 'var(--t-fast)',
       }}
     >
       {children}
@@ -323,15 +324,15 @@ function Row({ name, meta, last, onClick, disabled }: {
       style={{
         display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left',
         padding: '9px 10px', background: hover ? `${ACCENT}14` : 'transparent',
-        border: '1px solid transparent', borderLeft: `2px solid ${hover ? ACCENT : 'var(--border-dim)'}`,
+        border: '1px solid transparent',
         cursor: disabled ? 'wait' : 'pointer', marginBottom: 3, transition: 'var(--t-fast)',
       }}
     >
-      <ArrowLeftRight size={13} aria-hidden="true" style={{ color: hover ? ACCENT : 'var(--text-dim)', flexShrink: 0 }} />
+      <ArrowLeftRight size={13} aria-hidden="true" style={{ color: hover ? ink(ACCENT) : 'var(--text-dim)', flexShrink: 0 }} />
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 14, color: 'var(--text-hi)' }}>{name}</span>
         {(meta || last) && (
-          <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', marginTop: 2, lineHeight: 1.45 }}>
+          <span style={{ display: 'block', fontSize: 12, color: 'var(--text-dim)', marginTop: 2, lineHeight: 1.45 }}>
             {[meta, last].filter(Boolean).join(' · ')}
           </span>
         )}

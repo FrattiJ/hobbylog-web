@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { accentVar, ink } from '@/components/ui/accent'
 import { Plus, X, Save, Trophy, RotateCcw, CalendarCheck, ArrowLeftRight, CheckCircle2 } from 'lucide-react'
 import type { Exercise, LastNote, Routine } from '@/types/fitness'
 import { getHistories, getLastNotes, getRoutine, getRoutinesForDay, listExercises, listRoutines, saveWorkout, evaluateGoals } from '@/lib/fitness/db'
@@ -385,7 +386,7 @@ export default function TodayTab() {
       <WeighInCard />
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
         <div>
-          <div style={{ fontFamily: 'var(--font-body)', fontSize: 17, fontWeight: 700, color: 'var(--text-hi)', letterSpacing: '0.02em' }}>
+          <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-hi)' }}>
             {(routineName ?? 'Freestyle')}
           </div>
           <Label style={{ marginTop: 3 }}>{loggedSets.length} {loggedSets.length === 1 ? 'set' : 'sets'} logged</Label>
@@ -400,12 +401,12 @@ export default function TodayTab() {
       <div className="fit-cards">
       {draft.map((d, i) => (
         <div key={d.exercise.id} style={{
-          border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`,
+          border: '1px solid var(--border-dim)',
           background: 'var(--bg-card)', padding: 14, minWidth: 0,
         }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
             <div style={{ minWidth: 0 }}>
-              <h3 style={{ fontFamily: 'var(--font-body)', fontSize: 16, fontWeight: 600, letterSpacing: 0, color: 'var(--text-hi)', margin: 0 }}>{d.exercise.name}</h3>
+              <h3 style={{ fontSize: 16, fontWeight: 600, letterSpacing: 0, color: 'var(--text-hi)', margin: 0 }}>{d.exercise.name}</h3>
               <Label style={{ marginTop: 3 }}>{grayLegend(d)}</Label>
               {d.swappedFrom && (
                 <Label style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -413,10 +414,7 @@ export default function TodayTab() {
                   <button
                     type="button"
                     onClick={() => swapExercise(d.exercise.id, d.swappedFrom!)}
-                    style={{
-                      background: 'none', border: 'none', padding: '2px 0', cursor: 'pointer',
-                      fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 600, color: ACCENT, textDecoration: 'underline',
-                    }}>
+                    style={{ background: 'none', border: 'none', padding: '2px 0', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: ink(ACCENT), textDecoration: 'underline' }}>
                     Undo
                   </button>
                 </Label>
@@ -445,12 +443,9 @@ export default function TodayTab() {
           </div>
 
           {d.records.length > 0 && (
-            <div style={{
-              display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 10, paddingBottom: 8,
-              borderBottom: '1px solid var(--border-dim)',
-              fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', color: 'var(--text-dim)',
-            }}>
-              <Trophy size={11} style={{ color: '#eab308' }} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 10, paddingBottom: 8,
+              borderBottom: '1px solid var(--border-dim)', fontSize: 12, color: 'var(--text-dim)' }}>
+              <Trophy size={11} className="ink" style={{ ...accentVar('#eab308') }} />
               {d.records.map((r) => (
                 <span key={r.kind}>{PR_LABELS[r.kind]} {fmtPrValue(r.kind, r.value)}</span>
               ))}
@@ -471,11 +466,9 @@ export default function TodayTab() {
             {/* The carried-forward note stays visible while you type over it, so
                 you can copy a seat position rather than retype it from memory. */}
             {d.lastNote && (
-              <p style={{
-                fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)',
+              <p style={{ fontSize: 12, color: 'var(--text-dim)',
                 border: '1px dashed var(--border-dim)', padding: '6px 8px', marginBottom: 6,
-                lineHeight: 1.5, fontStyle: 'italic',
-              }}>
+                lineHeight: 1.5, fontStyle: 'italic' }}>
                 {formatNoteDate(d.lastNote.date)}: {d.lastNote.note}
               </p>
             )}
@@ -537,16 +530,13 @@ export default function TodayTab() {
 function RecapCard({ recap, onDismiss }: { recap: Recap; onDismiss: () => void }) {
   return (
     <section aria-label="Workout saved" style={{
-      border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`,
+      border: '1px solid var(--border-dim)',
       background: 'var(--bg-card)', padding: 16, marginBottom: 20,
     }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div style={{ minWidth: 0 }}>
-          <h2 style={{
-            display: 'flex', alignItems: 'center', gap: 8, margin: 0,
-            fontFamily: 'var(--font-body)', fontSize: 17, fontWeight: 700, color: 'var(--text-hi)',
-          }}>
-            <CheckCircle2 size={17} aria-hidden="true" style={{ color: ACCENT, flexShrink: 0 }} />
+          <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--text-hi)' }}>
+            <CheckCircle2 size={17} aria-hidden="true" style={{ color: ink(ACCENT), flexShrink: 0 }} />
             Workout saved
           </h2>
           <Label style={{ marginTop: 3 }}>

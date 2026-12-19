@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { supabase, authLinkError } from '@/lib/supabaseClient'
-import { AUTH_ACCENT as ACCENT, AuthMessage, PasswordInput, authInput as inp, authLabel as label, authLink, authPrimaryButton } from './AuthShell'
+import { AuthMessage, PasswordInput } from './AuthShell'
 
 // Which providers to offer, e.g. NEXT_PUBLIC_OAUTH_PROVIDERS="google,discord".
 //
@@ -128,20 +128,14 @@ export function LoginForm({ mode, onModeChange }: { mode: AuthMode; onModeChange
     onModeChange(next); setMessage(null); setPassword('')
   }
 
-  const oauthBtn: React.CSSProperties = {
-    width: '100%', padding: '11px 13px', fontFamily: 'var(--font-body)', fontSize: 15,
-    fontWeight: 600, color: 'var(--text-hi)', background: 'var(--bg-base)',
-    border: '1px solid var(--border-dim)', borderLeft: `2px solid ${ACCENT}66`,
-    cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.5 : 1,
-  }
   const heading = mode === 'signup' ? 'Create your account' : mode === 'forgot' ? 'Reset your password' : 'Sign in'
   const primary = mode === 'signup' ? 'Create Account' : mode === 'forgot' ? 'Send Reset Link' : 'Sign In'
   const working = mode === 'signup' ? 'Creating Account…' : mode === 'forgot' ? 'Sending…' : 'Signing In…'
 
   return (
     <form onSubmit={submit} noValidate={false} aria-labelledby="auth-heading">
-      <h2 id="auth-heading" style={{ fontFamily: 'var(--font-body)', fontSize: 20, fontWeight: 700, letterSpacing: 0, color: 'var(--text-hi)', margin: '0 0 6px' }}>{heading}</h2>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', lineHeight: 1.5, margin: '0 0 20px' }}>
+      <h2 id="auth-heading" style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0, color: 'var(--text-hi)', margin: '0 0 6px' }}>{heading}</h2>
+      <p style={{ fontSize: 14, color: 'var(--text-dim)', lineHeight: 1.5, margin: '0 0 20px' }}>
         {mode === 'signup' ? 'An email and a password is all it takes.'
           : mode === 'forgot' ? 'Enter your email and we will send you a link to choose a new one.'
           : 'Welcome back.'}
@@ -150,35 +144,35 @@ export function LoginForm({ mode, onModeChange }: { mode: AuthMode; onModeChange
       {mode !== 'forgot' && OAUTH_PROVIDERS.length > 0 && (
         <>
           {OAUTH_PROVIDERS.map((p) => (
-            <button type="button" key={p} onClick={() => oauth(p)} disabled={busy} style={{ ...oauthBtn, marginBottom: 10 }}>
+            <button type="button" key={p} className="btn btn-block" onClick={() => oauth(p)} disabled={busy} style={{ marginBottom: 10, minHeight: 46 }}>
               Continue with {PROVIDER_NAME[p]}
             </button>
           ))}
           <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '14px 0 18px' }}>
             <span style={{ flex: 1, height: 1, background: 'var(--border-dim)' }} />
-            <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>or</span>
+            <span style={{ fontSize: 12, color: 'var(--text-dim)' }}>or</span>
             <span style={{ flex: 1, height: 1, background: 'var(--border-dim)' }} />
           </div>
         </>
       )}
 
-      <label htmlFor={AUTH_EMAIL_ID} style={{ ...label, display: 'block' }}>Email</label>
+      <label htmlFor={AUTH_EMAIL_ID} className="label" style={{ display: 'block', marginBottom: 6 }}>Email</label>
       <input id={AUTH_EMAIL_ID} name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)}
         placeholder="you@example.com" autoComplete="email" spellCheck={false} autoCapitalize="none"
-        style={{ ...inp, marginBottom: 16 }} />
+        className="input" style={{ marginBottom: 16, minHeight: 46, fontSize: 16 }} />
 
       {mode !== 'forgot' && (
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <label htmlFor="auth-password" style={{ ...label, display: 'block' }}>Password</label>
-            {mode === 'signin' && <button type="button" onClick={() => switchMode('forgot')} style={{ ...authLink, fontSize: 13 }}>Forgot password?</button>}
+            <label htmlFor="auth-password" className="label" style={{ display: 'block', marginBottom: 6 }}>Password</label>
+            {mode === 'signin' && <button type="button" className="link-btn" onClick={() => switchMode('forgot')} style={{ fontSize: 13 }}>Forgot password?</button>}
           </div>
           <PasswordInput id="auth-password" name="password" required minLength={mode === 'signup' ? 6 : undefined}
             value={password} onChange={(e) => setPassword(e.target.value)}
             autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
             style={{ marginBottom: mode === 'signup' ? 6 : 20 }} />
           {mode === 'signup' && (
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', margin: '0 0 16px' }}>At least 6 characters.</p>
+            <p style={{ fontSize: 13, color: 'var(--text-dim)', margin: '0 0 16px' }}>At least 6 characters.</p>
           )}
           {mode === 'signup' && <PrivacyDefaults />}
         </>
@@ -187,15 +181,15 @@ export function LoginForm({ mode, onModeChange }: { mode: AuthMode; onModeChange
       <AuthMessage message={message} />
 
       <div style={{ display: 'flex' }}>
-        <button type="submit" aria-busy={busy} style={authPrimaryButton(busy, false)}>
+        <button type="submit" className="btn btn-primary btn-lg btn-block" aria-busy={busy}>
           {busy ? working : primary}
         </button>
       </div>
 
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', margin: '16px 0 0', textAlign: 'center' }}>
-        {mode === 'signin' && <>New here? <button type="button" onClick={() => switchMode('signup')} style={{ ...authLink, fontSize: 14, color: 'var(--text-hi)' }}>Create an account</button></>}
-        {mode === 'signup' && <>Already have an account? <button type="button" onClick={() => switchMode('signin')} style={{ ...authLink, fontSize: 14, color: 'var(--text-hi)' }}>Sign in</button></>}
-        {mode === 'forgot' && <button type="button" onClick={() => switchMode('signin')} style={{ ...authLink, fontSize: 14 }}>Back to sign in</button>}
+      <p style={{ fontSize: 14, color: 'var(--text-dim)', margin: '16px 0 0', textAlign: 'center' }}>
+        {mode === 'signin' && <>New here? <button type="button" className="link-btn" onClick={() => switchMode('signup')} style={{ color: 'var(--text-hi)' }}>Create an account</button></>}
+        {mode === 'signup' && <>Already have an account? <button type="button" className="link-btn" onClick={() => switchMode('signin')} style={{ color: 'var(--text-hi)' }}>Sign in</button></>}
+        {mode === 'forgot' && <button type="button" className="link-btn" onClick={() => switchMode('signin')}>Back to sign in</button>}
       </p>
     </form>
   )

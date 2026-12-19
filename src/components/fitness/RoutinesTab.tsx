@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { accentVar, ink } from '@/components/ui/accent'
 import { Plus, Pencil, Trash2, ChevronUp, ChevronDown, X, Save, GripVertical } from 'lucide-react'
 import type { Exercise, Routine, RoutineDetail, TrackingType } from '@/types/fitness'
 import {
@@ -105,7 +106,7 @@ function RoutineCard({ routine, count, onEdit, onDelete }: {
 }) {
   return (
     <div style={{
-      border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`,
+      border: '1px solid var(--border-dim)',
       background: 'var(--bg-card)', padding: '13px 15px', marginBottom: 9,
       display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
     }}>
@@ -177,11 +178,9 @@ function ExerciseLibrary({ exercises, onChanged }: { exercises: Exercise[]; onCh
               />
             )}
             {shown.map((e) => (
-              <div key={e.id} style={{
-                border: '1px solid var(--border-dim)', background: 'var(--bg-card)',
+              <div key={e.id} style={{ border: '1px solid var(--border-dim)', background: 'var(--bg-card)',
                 padding: '10px 12px', marginBottom: 6,
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-              }}>
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 14, color: 'var(--text-hi)' }}>{e.name}</div>
                   <Label style={{ marginTop: 2 }}>
@@ -278,7 +277,7 @@ function EditExercise({ exercise, onClose, onSaved }: {
       </Select>
 
       {trackingChanged && (
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#f59e0b', marginTop: 8, lineHeight: 1.6 }}>
+        <p className="ink" style={{ fontSize: 12, marginTop: 8, lineHeight: 1.6, ...accentVar('#f59e0b') }}>
           Sets you already logged keep the numbers they were logged with. Changing
           how this is measured changes which of those columns are read, so old
           records may look different.
@@ -287,7 +286,7 @@ function EditExercise({ exercise, onClose, onSaved }: {
 
       <Label style={{ margin: '16px 0 6px' }}>Main muscle worked</Label>
       <MuscleSelect value={muscle} onChange={(m) => { setMuscle(m); setMuscleTouched(true) }} />
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', marginTop: 8, lineHeight: 1.6 }}>
+      <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 8, lineHeight: 1.6 }}>
         {showingGuess
           ? `Guessed from the name: ${MUSCLE_LABELS[muscle]}. Saving keeps it, so change it first if it's wrong.`
           : 'Decides which exercises are offered as a swap, and what lights up on the body map.'}
@@ -391,7 +390,7 @@ function RoutineEditor({ routine, allExercises, onExerciseCreated, onDone }: {
                 fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em',
                 background: on ? `${ACCENT}22` : 'transparent',
                 border: `1px solid ${on ? ACCENT : 'var(--border-dim)'}`,
-                color: on ? ACCENT : 'var(--text-dim)',
+                color: on ? ink(ACCENT) : 'var(--text-dim)',
                 transition: 'var(--t-fast)',
               }}
  aria-label={on ? `Unschedule from ${DAY_FULL[i]}` : `Schedule for ${DAY_FULL[i]}`}>
@@ -400,7 +399,7 @@ function RoutineEditor({ routine, allExercises, onExerciseCreated, onDone }: {
           )
         })}
       </div>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', marginTop: 6, lineHeight: 1.6 }}>
+      <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 6, lineHeight: 1.6 }}>
         {day == null
           ? 'Not scheduled — load it by hand from the Today tab.'
           : `Loads automatically on the Today tab every ${DAY_FULL[day]}. Tap again to unschedule.`}
@@ -418,12 +417,9 @@ function RoutineEditor({ routine, allExercises, onExerciseCreated, onDone }: {
       {/* The order here is the order the Today tab logs them in, so say so — the
           arrows were previously quiet icons nobody found. */}
       {rows.length > 1 && (
-        <p style={{
-          display: 'flex', alignItems: 'center', gap: 6,
-          fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)',
-          margin: '0 0 10px', lineHeight: 1.6,
-        }}>
-          <GripVertical size={12} style={{ color: ACCENT, flexShrink: 0 }} />
+        <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-dim)',
+          margin: '0 0 10px', lineHeight: 1.6 }}>
+          <GripVertical size={12} style={{ color: ink(ACCENT), flexShrink: 0 }} />
           You&apos;ll log these top to bottom — use the ↑ ↓ buttons to reorder them.
         </p>
       )}
@@ -432,7 +428,7 @@ function RoutineEditor({ routine, allExercises, onExerciseCreated, onDone }: {
         const timed = r.exercise.tracking_type === 'time' || r.exercise.tracking_type === 'time_distance'
         return (
           <div key={r.exercise_id} style={{
-            border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`,
+            border: '1px solid var(--border-dim)',
             background: 'var(--bg-card)', padding: 12, marginBottom: 8,
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
@@ -443,7 +439,7 @@ function RoutineEditor({ routine, allExercises, onExerciseCreated, onDone }: {
                   flexShrink: 0, width: 24, height: 24, display: 'flex',
                   alignItems: 'center', justifyContent: 'center',
                   fontFamily: 'var(--font-body)', fontSize: 12,
-                  color: ACCENT, border: `1px solid ${ACCENT}66`, background: `${ACCENT}14`,
+                  color: ink(ACCENT), border: `1px solid ${ACCENT}66`, background: `${ACCENT}14`,
                 }}>
                   {i + 1}
                 </span>

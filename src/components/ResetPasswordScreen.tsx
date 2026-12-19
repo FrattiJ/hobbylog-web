@@ -1,7 +1,7 @@
 'use client'
 
 import { supabase } from '@/lib/supabaseClient'
-import AuthShell, { authLink } from './AuthShell'
+import AuthShell from './AuthShell'
 import NewPasswordForm from './NewPasswordForm'
 
 // Where a password-reset email lands. The link has already signed the visitor
@@ -12,7 +12,7 @@ export default function ResetPasswordScreen({ onDone }: { onDone: () => void }) 
     <AuthShell tagline="Choose a new password to get back into your account.">
       <NewPasswordForm submitLabel="Save Password" onDone={onDone} />
       <div style={{ marginTop: 16, textAlign: 'center' }}>
-        <button onClick={() => supabase.auth.signOut()} style={authLink}>Cancel and sign out</button>
+        <button type="button" className="link-btn" onClick={() => supabase.auth.signOut()}>Cancel and sign out</button>
       </div>
     </AuthShell>
   )

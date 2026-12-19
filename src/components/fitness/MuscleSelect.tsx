@@ -42,7 +42,7 @@ export function MuscleChooser({ value, onChoose, disabled }: {
     <div>
       {MUSCLE_REGIONS.map((r) => (
         <div key={r.label} style={{ marginBottom: 12 }}>
-          <div style={{ fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 500, color: 'var(--text-dim)', marginBottom: 6 }}>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-dim)', marginBottom: 6 }}>
             {r.label}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
@@ -69,14 +69,13 @@ function MuscleButton({ muscle, on, disabled, onClick }: {
         textAlign: 'left', padding: '8px 10px', minHeight: 44, cursor: disabled ? 'wait' : 'pointer',
         background: lit ? `${ACCENT}18` : 'transparent',
         border: `1px solid ${on ? ACCENT : 'var(--border-dim)'}`,
-        borderLeft: `3px solid ${lit ? ACCENT : 'var(--border-dim)'}`,
         transition: 'var(--t-fast)',
       }}
     >
-      <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)' }}>
+      <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)' }}>
         {MUSCLE_LABELS[muscle]}
       </span>
-      <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', marginTop: 1, lineHeight: 1.35 }}>
+      <span style={{ display: 'block', fontSize: 12, color: 'var(--text-dim)', marginTop: 1, lineHeight: 1.35 }}>
         {MUSCLE_WHERE[muscle]}
       </span>
     </button>

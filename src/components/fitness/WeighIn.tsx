@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { ink } from '@/components/ui/accent'
 import { Scale, Check, Trash2 } from 'lucide-react'
 import { deleteBodyweight, evaluateGoals, listBodyweight, setBodyweight, type BodyweightPoint } from '@/lib/fitness/db'
 import { isoDay } from '@/lib/fitness/calc'
@@ -80,11 +81,11 @@ export default function WeighInCard({ onLogged }: { onLogged?: () => void }) {
 
   return (
     <div style={{
-      border: '1px solid var(--border-dim)', borderLeft: `3px solid ${BLUE}`,
+      border: '1px solid var(--border-dim)',
       background: 'var(--bg-card)', padding: '12px 14px', marginBottom: 14,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: showInput ? 9 : 6 }}>
-        <Scale size={13} style={{ color: BLUE, flexShrink: 0 }} />
+        <Scale size={13} style={{ color: ink(BLUE), flexShrink: 0 }} />
         <Label>Today&apos;s Weigh-In</Label>
       </div>
 
@@ -111,7 +112,7 @@ export default function WeighInCard({ onLogged }: { onLogged?: () => void }) {
       ) : (
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-            <span style={{ fontFamily: 'var(--font-body)', fontSize: 22, color: 'var(--text-hi)' }}>
+            <span style={{ fontSize: 22, color: 'var(--text-hi)' }}>
               {todays!.weight}
             </span>
             <Label>lbs</Label>
@@ -199,7 +200,7 @@ export function WeighInModal({ existing, onClose, onSaved }: {
       </div>
 
       {onThatDay && (
-        <Label style={{ marginTop: 9, color: ACCENT }}>
+        <Label style={{ marginTop: 9, color: ink(ACCENT) }}>
           Already logged that day. Saving replaces it.
         </Label>
       )}

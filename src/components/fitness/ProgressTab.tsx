@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { accentVar, ink } from '@/components/ui/accent'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
 import { Trophy, Scale } from 'lucide-react'
 import type { Exercise } from '@/types/fitness'
@@ -223,11 +224,11 @@ function Bodyweight({ points, onLog }: { points: BodyweightPoint[]; onLog: () =>
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
     <div style={{
-      border: '1px solid var(--border-dim)', borderLeft: `3px solid ${color ?? '#099bbe'}`,
+      border: '1px solid var(--border-dim)',
       background: 'var(--bg-card)', padding: '8px 12px', minWidth: 110,
     }}>
       <Label>{label}</Label>
-      <div style={{ fontFamily: 'var(--font-body)', fontSize: 17, color: color ?? 'var(--text-hi)', marginTop: 4 }}>
+      <div style={{ fontSize: 17, color: color ? ink(color) : 'var(--text-hi)', marginTop: 4 }}>
         {value}
       </div>
     </div>
@@ -293,14 +294,12 @@ function ExerciseProgress({ exercises }: { exercises: Exercise[] }) {
       {records.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
           {records.map((r) => (
-            <div key={r.kind} style={{
-              border: '1px solid var(--border-dim)', borderLeft: '3px solid #eab308',
-              background: 'var(--bg-card)', padding: '8px 12px', minWidth: 120,
-            }}>
+            <div key={r.kind} style={{ border: '1px solid var(--border-dim)',
+              background: 'var(--bg-card)', padding: '8px 12px', minWidth: 120 }}>
               <Label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <Trophy size={10} style={{ color: '#eab308' }} /> {PR_LABELS[r.kind]}
+                <Trophy size={10} className="ink" style={{ ...accentVar('#eab308') }} /> {PR_LABELS[r.kind]}
               </Label>
-              <div style={{ fontFamily: 'var(--font-body)', fontSize: 17, color: 'var(--text-hi)', marginTop: 4 }}>
+              <div style={{ fontSize: 17, color: 'var(--text-hi)', marginTop: 4 }}>
                 {fmtPrValue(r.kind, r.value)}
               </div>
               {r.date && <Label style={{ marginTop: 2, fontSize: 12 }}>{formatDay(r.date)}</Label>}

@@ -1,11 +1,11 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { accentVar, ink } from './ui/accent'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, X } from 'lucide-react'
+import { ArrowRight, X, ChevronRight } from 'lucide-react'
 import { CHANGELOG, markChangelogSeen, type TourPreview } from '@/lib/changelog'
 import { STATUS_COLORS, HOBBY_MAP } from '@/lib/hobbies'
-import { CLIP } from './MechCard'
 import { DemoTile, LIBRARY, SHELF } from './Landing'
 
 // What's New, shown once per release. A release with a `tour` opens on it: a
@@ -69,8 +69,8 @@ function StatsPreview() {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
-        <span style={{ fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600, color: 'var(--text-hi)' }}>Finished and added</span>
-        <span style={{ display: 'flex', gap: 14, fontFamily: 'var(--font-body)', fontSize: 12.5, color: 'var(--text-dim)' }}>
+        <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-hi)' }}>Finished and added</span>
+        <span style={{ display: 'flex', gap: 14, fontSize: 12.5, color: 'var(--text-dim)' }}>
           {legend(FINISHED, 'Finished')}{legend('var(--text-mute)', 'Added')}
         </span>
       </div>
@@ -81,7 +81,7 @@ function StatsPreview() {
               <div style={{ flex: 1, height: `${(m.finished / MONTH_MAX) * 100}%`, background: FINISHED }} />
               <div style={{ flex: 1, height: `${(m.added / MONTH_MAX) * 100}%`, background: 'var(--text-mute)' }} />
             </div>
-            <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', textAlign: 'center', borderTop: '1px solid var(--border-dim)', paddingTop: 4 }}>{m.label}</span>
+            <span style={{ fontSize: 12, color: 'var(--text-dim)', textAlign: 'center', borderTop: '1px solid var(--border-dim)', paddingTop: 4 }}>{m.label}</span>
           </div>
         ))}
       </div>
@@ -99,7 +99,7 @@ function ShelfPreview() {
     <>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 14, borderBottom: '1px solid var(--border-dim)', paddingBottom: 8 }}>
         <span style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--text-hi)' }}>2026</span>
-        <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)' }}>4 finished</span>
+        <span style={{ fontSize: 14, color: 'var(--text-dim)' }}>4 finished</span>
       </div>
       <div className="landing-tiles landing-tiles-4" style={{ maxWidth: 520 }}>
         {SHELF.map((s) => <DemoTile key={s.title} s={s} />)}
@@ -120,19 +120,19 @@ function TimelinePreview() {
     <>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 12, borderBottom: '1px solid var(--border-dim)', paddingBottom: 8 }}>
         <span style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 700, color: 'var(--text-hi)' }}>NOVEMBER 2026</span>
-        <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)' }}>1 finished, 1 started, 2h30m logged</span>
+        <span style={{ fontSize: 13, color: 'var(--text-dim)' }}>1 finished, 1 started, 2h30m logged</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {MOMENTS.map((m) => (
           <div key={m.title} style={{ display: 'grid', gridTemplateColumns: '54px minmax(0, 1fr)', gap: 10, alignItems: 'start' }}>
-            <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', paddingTop: 8 }}>{m.day}</span>
+            <span style={{ fontSize: 13, color: 'var(--text-dim)', paddingTop: 8 }}>{m.day}</span>
             <div style={{ padding: '7px 10px', background: 'var(--bg-card)', border: '1px solid var(--border-dim)' }}>
-              <p style={{ margin: 0, fontFamily: 'var(--font-body)', fontSize: 12.5 }}>
-                <span style={{ fontWeight: 600, color: m.color }}>{m.kind}</span>
+              <p style={{ margin: 0, fontSize: 12.5 }}>
+                <span style={{ fontWeight: 600, color: ink(m.color) }}>{m.kind}</span>
                 {m.extra && <span style={{ color: 'var(--text-dim)' }}> {m.extra}</span>}
               </p>
-              <p style={{ margin: '1px 0 0', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)' }}>
-                {m.title} <span style={{ fontSize: 12.5, fontWeight: 400, color: HOBBY_MAP[m.hobby].accent }}>{HOBBY_MAP[m.hobby].label}</span>
+              <p style={{ margin: '1px 0 0', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)' }}>
+                {m.title} <span style={{ fontSize: 12.5, fontWeight: 400, color: ink(HOBBY_MAP[m.hobby].accent) }}>{HOBBY_MAP[m.hobby].label}</span>
               </p>
               {m.note && <p style={{ margin: '4px 0 0', paddingLeft: 8, borderLeft: `2px solid ${m.color}66`, fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-mid)', lineHeight: 1.45 }}>{m.note}</p>}
             </div>
@@ -155,13 +155,13 @@ const PLAN_BUDGET = 46
 function PlanPreview() {
   return (
     <>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-hi)', margin: '0 0 10px', lineHeight: 1.45 }}>
+      <p style={{ fontSize: 14, color: 'var(--text-hi)', margin: '0 0 10px', lineHeight: 1.45 }}>
         4 things finished by Dec 20, 11 days before your date.
       </p>
       <div className="plan-bar" style={{ height: 14 }}>
         {PLANNED.map((p) => <span key={p.title} style={{ width: `${(p.hours / PLAN_BUDGET) * 100}%`, background: HOBBY_MAP[p.hobby].accent }} />)}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: '4px 0 12px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-dim)', margin: '4px 0 12px' }}>
         <span>Today</span><span>Dec 31</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -169,8 +169,8 @@ function PlanPreview() {
           <div key={p.title} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 10px', background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${HOBBY_MAP[p.hobby].accent}` }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 16, color: 'var(--text-mid)', width: 14, textAlign: 'center' }}>{i + 1}</span>
             <span style={{ minWidth: 0 }}>
-              <span style={{ display: 'block', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)' }}>{p.title}</span>
-              <span style={{ fontFamily: 'var(--font-body)', fontSize: 12.5, color: 'var(--text-dim)' }}>{p.when}</span>
+              <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)' }}>{p.title}</span>
+              <span style={{ fontSize: 12.5, color: 'var(--text-dim)' }}>{p.when}</span>
             </span>
           </div>
         ))}
@@ -183,8 +183,8 @@ function ListsPreview() {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
-        <span style={{ fontFamily: 'var(--font-body)', fontSize: 17, fontWeight: 700, color: 'var(--text-hi)' }}>Catching up before winter</span>
-        <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)' }}>2 of 4 finished</span>
+        <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-hi)' }}>Catching up before winter</span>
+        <span style={{ fontSize: 13, color: 'var(--text-dim)' }}>2 of 4 finished</span>
       </div>
       <div className="meter" style={{ marginBottom: 14 }}><span style={{ width: '50%' }} /></div>
       <div className="landing-tiles landing-tiles-4" style={{ maxWidth: 520 }}>
@@ -259,22 +259,14 @@ export default function WhatsNew({ onClose }: { onClose: () => void }) {
   const current = steps[step]
   const Preview = current ? PREVIEWS[current.preview] : null
   const isLast = step === steps.length - 1
-  const eyebrow: React.CSSProperties = { fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 700, letterSpacing: '0.1em', margin: 0, color: ACCENT }
 
   return (
-    <div onClick={(e) => { if (e.currentTarget === e.target) close() }}
-      style={{ overscrollBehavior: 'contain', position: 'fixed', inset: 0, zIndex: 90, background: 'var(--overlay)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: 'clamp(12px, 6vh, 56px) 12px', overflowY: 'auto' }}>
-      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="whatsnew-title"
-        style={{ width: '100%', maxWidth: view === 'tour' ? 720 : 520, padding: 1, clipPath: CLIP, background: `${ACCENT}66` }}>
-        <div style={{ background: 'var(--bg-card)', clipPath: CLIP, padding: 'clamp(18px, 4vw, 28px)', position: 'relative' }}>
-          <div aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, width: 14, height: 14, background: ACCENT, clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />
-
+    <div className="overlay" onMouseDown={(e) => { if (e.currentTarget === e.target) close() }}>
+      <div className="dialog-shadow" style={{ '--dialog-w': `${view === 'tour' ? 720 : 520}px` } as React.CSSProperties}>
+        <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="whatsnew-title" className="dialog chamfer" style={{ padding: 'clamp(18px, 4vw, 28px)', overflowY: 'auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
-            <p style={eyebrow}>NEW IN HOBBYLOG <span style={{ fontWeight: 500, letterSpacing: '0.04em', color: 'var(--text-dim)' }}>v{latest.version}</span></p>
-            <button type="button" aria-label="Close" onClick={close}
-              style={{ width: 40, height: 40, margin: '-8px -8px -8px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-mid)', background: 'none', border: 'none', cursor: 'pointer' }}>
-              <X size={20} aria-hidden="true" />
-            </button>
+            <p className="muted" style={{ margin: 0, fontSize: 14 }}>New in Hobbylog <span className="num">{latest.version}</span></p>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></button>
           </div>
 
           {view === 'tour' && current && Preview ? (
@@ -286,10 +278,10 @@ export default function WhatsNew({ onClose }: { onClose: () => void }) {
                 {/* Announced on every step change, so a screen reader hears the
                     position, the claim and the detail without hunting for them. */}
                 <div aria-live="polite" aria-atomic="true">
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', margin: '20px 0 6px' }}>{step + 1} of {steps.length}</p>
-                  <h2 id="whatsnew-title" style={{ fontFamily: 'var(--font-body)', fontSize: 'clamp(22px, 4.6vw, 28px)', fontWeight: 700, letterSpacing: 0, lineHeight: 1.2, color: 'var(--text-hi)', margin: 0 }}>{current.title}</h2>
+                  <p style={{ fontSize: 14, color: 'var(--text-dim)', margin: '20px 0 6px' }}>{step + 1} of {steps.length}</p>
+                  <h2 id="whatsnew-title" style={{ fontSize: 'clamp(22px, 4.6vw, 28px)', fontWeight: 700, letterSpacing: 0, lineHeight: 1.2, color: 'var(--text-hi)', margin: 0 }}>{current.title}</h2>
                   {/* Room for three lines, so the buttons do not jump between steps. */}
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 16, lineHeight: 1.55, color: 'var(--text-mid)', margin: '10px 0 0', maxWidth: '56ch', minHeight: '4.65em' }}>{current.body}</p>
+                  <p style={{ fontSize: 16, lineHeight: 1.55, color: 'var(--text-mid)', margin: '10px 0 0', maxWidth: '56ch', minHeight: '4.65em' }}>{current.body}</p>
                 </div>
               </div>
 
@@ -311,23 +303,20 @@ export default function WhatsNew({ onClose }: { onClose: () => void }) {
                 </div>
               </div>
 
-              <p style={{ margin: '18px 0 0', paddingTop: 14, borderTop: '1px solid var(--border-dim)', fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)' }}>
+              <p style={{ margin: '18px 0 0', paddingTop: 14, borderTop: '1px solid var(--border-dim)', fontSize: 14, color: 'var(--text-dim)' }}>
                 {latest.items.length} changes in this release.{' '}
-                <button type="button" onClick={() => setView('notes')}
-                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-hi)', textDecoration: 'underline' }}>
-                  See all of them
-                </button>
+                <button type="button" className="link-btn" onClick={() => setView('notes')} style={{ color: 'var(--text-hi)' }}>See all of them</button>
               </p>
             </>
           ) : (
             <>
-              <h2 id="whatsnew-title" style={{ fontFamily: 'var(--font-body)', fontSize: 24, fontWeight: 700, letterSpacing: 0, lineHeight: 1.2, color: 'var(--text-hi)', margin: '0 0 2px' }}>Everything in v{latest.version}</h2>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', margin: '0 0 18px' }}>{latest.date}</p>
+              <h2 id="whatsnew-title" style={{ fontSize: 24, fontWeight: 700, letterSpacing: 0, lineHeight: 1.2, color: 'var(--text-hi)', margin: '0 0 2px' }}>Everything in v{latest.version}</h2>
+              <p style={{ fontSize: 14, color: 'var(--text-dim)', margin: '0 0 18px' }}>{latest.date}</p>
 
               <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {latest.items.map((it, i) => (
-                  <li key={i} style={{ display: 'flex', gap: 10, fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--text-mid)', lineHeight: 1.55 }}>
-                    <span aria-hidden="true" style={{ flexShrink: 0, fontSize: 13, color: ACCENT }}>▸</span>
+                  <li key={i} style={{ display: 'flex', gap: 10, fontSize: 15, color: 'var(--text-mid)', lineHeight: 1.55 }}>
+                    <ChevronRight size={16} aria-hidden="true" className="ink" style={{ flexShrink: 0, marginTop: 3, ...accentVar(ACCENT) }} />
                     <span>{it}</span>
                   </li>
                 ))}

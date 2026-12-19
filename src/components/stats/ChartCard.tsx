@@ -46,7 +46,7 @@ export default function ChartCard({ title, sub, accent, table, children }: {
 /** What a chart area shows when there is nothing to plot: the reason, and what would change that. */
 export function ChartEmpty({ children }: { children: React.ReactNode }) {
   return (
-    <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, lineHeight: 1.55, color: 'var(--text-dim)', margin: 0, padding: '28px 8px', textAlign: 'center' }}>
+    <p style={{ fontSize: 15, lineHeight: 1.55, color: 'var(--text-dim)', margin: 0, padding: '28px 8px', textAlign: 'center' }}>
       {children}
     </p>
   )

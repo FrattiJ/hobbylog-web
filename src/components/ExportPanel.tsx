@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { accentVar } from './ui/accent'
 import { Upload, Check } from 'lucide-react'
 import { HOBBIES } from '@/lib/hobbies'
 import { HOBBY_ICON_MAP } from './hobbyIcons'
 import { useHobbies } from './HobbyContext'
 import type { HobbyCategory } from '@/types/database'
 
-const ACCENT = '#099bbe'
 
 type Format = 'xlsx' | 'csv'
 
@@ -72,103 +72,49 @@ export default function ExportPanel() {
     }
   }
 
-  const card: React.CSSProperties = {
-    background: 'var(--bg-card)', border: '1px solid var(--border-dim)',
-    borderLeft: `3px solid ${ACCENT}`, padding: 20, marginBottom: 16,
-  }
-  const h2: React.CSSProperties = {
-    fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700,
-    color: 'var(--text-hi)', letterSpacing: '0.05em', margin: '0 0 12px',
-  }
-  const note: React.CSSProperties = {
-    fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)',
-    margin: '0 0 12px', lineHeight: 1.5,
-  }
-
   return (
-    <div style={card}>
-      <h2 style={{ ...h2, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <Upload size={15} style={{ color: ACCENT }} /> Export Your Data
-      </h2>
-      <p style={note}>
-        Your library as a spreadsheet — every entry, session log, workout, set and
-        record. It&apos;s yours; take it wherever you like.
+    <section className="card" aria-labelledby="export-title">
+      <h2 id="export-title" className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Upload size={16} aria-hidden="true" /> Export your data</h2>
+      <p className="hint" style={{ margin: '4px 0 14px' }}>
+        Your library as a spreadsheet: every entry, review, session log, workout, set and record. It is yours to take wherever you like.
       </p>
 
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 6px' }}>
-        What to Include
-      </p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 8, marginBottom: 16 }}>
-        {HOBBIES.map((h) => {
-          const Icon = HOBBY_ICON_MAP[h.icon]
-          const on = picked.includes(h.id)
-          return (
-            <button
-              key={h.id} onClick={() => toggle(h.id)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px',
-                background: on ? `${h.accent}18` : 'transparent',
-                border: `1px solid ${on ? h.accent : 'var(--border-dim)'}`,
-                borderLeft: on ? `3px solid ${h.accent}` : '1px solid var(--border-dim)',
-                color: on ? h.accent : 'var(--text-dim)', cursor: 'pointer',
-                fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.02em',
-                textAlign: 'left',
-              }}
-            >
-              {Icon && <Icon size={14} />}
-              <span style={{ flex: 1 }}>{h.pluralLabel}</span>
-              {on && <Check size={13} />}
-            </button>
-          )
-        })}
+      <div className="field">
+        <span className="label" id="export-what">What to include</span>
+        <div role="group" aria-labelledby="export-what" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 8 }}>
+          {HOBBIES.map((h) => {
+            const Icon = HOBBY_ICON_MAP[h.icon]
+            const on = picked.includes(h.id)
+            return (
+              <button key={h.id} type="button" className="chip" aria-pressed={on} onClick={() => toggle(h.id)} style={{ justifyContent: 'flex-start', minHeight: 42, ...accentVar(h.accent) }}>
+                {Icon && <Icon size={16} />}
+                <span style={{ flex: 1, textAlign: 'left' }}>{h.pluralLabel}</span>
+                {on && <Check size={14} aria-hidden="true" />}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 6px' }}>
-        Format
-      </p>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
-        {([
-          ['xlsx', 'Excel (.xlsx)'],
-          ['csv', 'CSV'],
-        ] as const).map(([id, label]) => (
-          <button
-            key={id} onClick={() => setFormat(id)}
-            style={{
-              padding: '6px 14px', fontFamily: 'var(--font-body)', fontSize: 12,
-              letterSpacing: '0.05em',
-              background: format === id ? `${ACCENT}22` : 'transparent',
-              border: `1px solid ${format === id ? ACCENT : 'var(--border-dim)'}`,
-              color: format === id ? ACCENT : 'var(--text-dim)', cursor: 'pointer',
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p style={note}>
-        {format === 'xlsx'
-          ? 'One workbook, one sheet per hobby — plus separate sheets for session logs, workouts, sets and records.'
-          : 'One CSV per table. Pick more than one and they arrive together in a .zip, since a CSV only holds a single table.'}
-      </p>
-
-      <button
-        onClick={run} disabled={busy || picked.length === 0}
-        style={{
-          padding: '9px 18px', fontFamily: 'var(--font-body)', fontSize: 12,
-          fontWeight: 700, letterSpacing: '0.05em', color: ACCENT,
-          background: `${ACCENT}22`, border: `1px solid ${ACCENT}`, borderLeft: `3px solid ${ACCENT}`,
-          cursor: busy ? 'wait' : 'pointer', opacity: busy || picked.length === 0 ? 0.5 : 1,
-        }}
-      >
-        {busy ? 'Building…' : 'Export'}
-      </button>
-
-      {msg && (
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-mid)', margin: '12px 0 0' }}>
-          {msg}
+      <div className="field" style={{ marginTop: 16 }}>
+        <span className="label" id="export-format">Format</span>
+        <div className="chips" role="group" aria-labelledby="export-format">
+          {([['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV']] as const).map(([id, label]) => (
+            <button key={id} type="button" className="chip" aria-pressed={format === id} onClick={() => setFormat(id)}>{label}</button>
+          ))}
+        </div>
+        <p className="hint">
+          {format === 'xlsx'
+            ? 'One workbook, one sheet per hobby, plus sheets for session logs, workouts, sets and records.'
+            : 'One CSV per table. Pick more than one and they arrive together in a .zip, since a CSV only holds a single table.'}
         </p>
-      )}
-    </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap' }}>
+        <button type="button" className="btn btn-primary" onClick={run} disabled={busy || picked.length === 0}>{busy ? 'Building…' : 'Export'}</button>
+        {msg && <p role="status" style={{ fontSize: 14, color: 'var(--text-mid)', margin: 0 }}>{msg}</p>}
+      </div>
+    </section>
   )
 }
 
