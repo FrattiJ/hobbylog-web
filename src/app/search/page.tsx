@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Search } from 'lucide-react'
+import { Search, SlidersHorizontal } from 'lucide-react'
 import EntryCard from '@/components/EntryCard'
 import type { Entry, HobbyCategory, EntryStatus } from '@/types/database'
 import { STATUS_LABELS, STATUS_COLORS } from '@/lib/hobbies'
@@ -12,6 +12,7 @@ import { HOBBIES } from '@/lib/hobbies'
 import { useProgressive } from '@/lib/useProgressive'
 import ListFooter from '@/components/ListFooter'
 import { accentVar } from '@/components/ui/accent'
+import Dialog from '@/components/ui/Dialog'
 
 const STATUS_OPTIONS: (EntryStatus | 'all')[] = ['all', 'wishlist', 'backlog', 'in_progress', 'completed', 'dropped']
 
@@ -27,6 +28,7 @@ export default function SearchPage() {
   const [statusFilter, setStatusFilter] = useState<EntryStatus | 'all'>(() => readParamOneOf('status', STATUS_OPTIONS) ?? 'all')
   const [minRating, setMinRating] = useState(() => { const v = readParam('min'); return v && !isNaN(parseFloat(v)) ? v : '' })
   const [sort, setSort] = useState<SortKey>(() => readParamOneOf('sort', ['recent', 'name', 'rating', 'added'] as const) ?? 'recent')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   useUrlParams({
     hobby: hobbyFilter === 'all' ? null : hobbyFilter,
     status: statusFilter === 'all' ? null : statusFilter,
@@ -75,37 +77,64 @@ export default function SearchPage() {
     </div>
   )
 
+  const activeFilters = (hobbyFilter !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0) + (minRating ? 1 : 0)
+  const clearFilters = () => { setHobbyFilter('all'); setStatusFilter('all'); setMinRating('') }
+  const filters = (
+    <>
+      {filterRow('Hobby', <>
+        {pill('All', hobbyFilter === 'all', () => setHobbyFilter('all'))}
+        {enabledHobbies.map((h) => pill(h.pluralLabel, hobbyFilter === h.id, () => setHobbyFilter(hobbyFilter === h.id ? 'all' : h.id), h.accent))}
+      </>, 'sf-hobby')}
+      {filterRow('Status', STATUS_OPTIONS.map((st) => pill(st === 'all' ? 'All' : STATUS_LABELS[st], statusFilter === st, () => setStatusFilter(st), st === 'all' ? undefined : STATUS_COLORS[st])), 'sf-status')}
+      <div className="search-filter">
+        <label className="label" htmlFor="sf-min">Rated at least</label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <input id="sf-min" className="input input-sm input-num" type="number" inputMode="decimal" min={1} max={10} step={0.5}
+            value={minRating} onChange={(e) => setMinRating(e.target.value)} placeholder="Any" style={{ width: 76 }} />
+          {minRating && <button type="button" className="link-btn" onClick={() => setMinRating('')}>Clear</button>}
+        </div>
+      </div>
+      {filterRow('Sort', <>
+        {pill('Recent', sort === 'recent', () => setSort('recent'))}
+        {pill('Name', sort === 'name', () => setSort('name'))}
+        {pill('Rating', sort === 'rating', () => setSort('rating'))}
+        {pill('Date Added', sort === 'added', () => setSort('added'))}
+      </>, 'sf-sort')}
+    </>
+  )
+
   return (
     <div className="page">
       <div className="page-head"><h1 className="page-title">Search</h1></div>
 
-      <div style={{ position: 'relative', marginBottom: 16 }}>
-        <Search size={18} aria-hidden="true" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)', pointerEvents: 'none' }} />
-        <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search every title you have"
-          autoFocus aria-label="Search titles" autoComplete="off" style={{ paddingLeft: 42, minHeight: 48, fontSize: 16 }} />
+      {/* On a phone the filters move into a panel, so results start near the top. */}
+      <div className="lib-tools" style={{ marginBottom: 16 }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+          <Search size={18} aria-hidden="true" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)', pointerEvents: 'none' }} />
+          <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your titles"
+            autoFocus aria-label="Search titles" autoComplete="off" style={{ paddingLeft: 42, minHeight: 48, fontSize: 16 }} />
+        </div>
+        <button type="button" className="btn filters-btn" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog" style={{ minHeight: 48 }}>
+          <SlidersHorizontal size={16} aria-hidden="true" /> Filters{activeFilters > 0 && <span className="count num">{activeFilters}</span>}
+        </button>
       </div>
 
-      <section className="card" aria-label="Filters" style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20, padding: 16 }}>
-        {filterRow('Hobby', <>
-          {pill('All', hobbyFilter === 'all', () => setHobbyFilter('all'))}
-          {enabledHobbies.map((h) => pill(h.pluralLabel, hobbyFilter === h.id, () => setHobbyFilter(hobbyFilter === h.id ? 'all' : h.id), h.accent))}
-        </>, 'sf-hobby')}
-        {filterRow('Status', STATUS_OPTIONS.map((st) => pill(st === 'all' ? 'All' : STATUS_LABELS[st], statusFilter === st, () => setStatusFilter(st), st === 'all' ? undefined : STATUS_COLORS[st])), 'sf-status')}
-        <div className="search-filter">
-          <label className="label" htmlFor="sf-min">Rated at least</label>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <input id="sf-min" className="input input-sm input-num" type="number" inputMode="decimal" min={1} max={10} step={0.5}
-              value={minRating} onChange={(e) => setMinRating(e.target.value)} placeholder="Any" style={{ width: 76 }} />
-            {minRating && <button type="button" className="link-btn" onClick={() => setMinRating('')}>Clear</button>}
-          </div>
-        </div>
-        {filterRow('Sort', <>
-          {pill('Recent', sort === 'recent', () => setSort('recent'))}
-          {pill('Name', sort === 'name', () => setSort('name'))}
-          {pill('Rating', sort === 'rating', () => setSort('rating'))}
-          {pill('Date Added', sort === 'added', () => setSort('added'))}
-        </>, 'sf-sort')}
+      <section className="card filters-wide" aria-label="Filters" style={{ marginBottom: 20, padding: 16 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{filters}</div>
       </section>
+
+      {filtersOpen && (
+        <Dialog title="Sort and filter" onClose={() => setFiltersOpen(false)} width={420}
+          footer={(
+            <>
+              {activeFilters > 0 && <button type="button" className="btn btn-ghost" onClick={clearFilters}>Clear Filters</button>}
+              <span className="spacer" />
+              <button type="button" className="btn btn-primary" onClick={() => setFiltersOpen(false)}>Show {filtered.length} {filtered.length === 1 ? 'Entry' : 'Entries'}</button>
+            </>
+          )}>
+          <div className="lib-sheet">{filters}</div>
+        </Dialog>
+      )}
 
       <p className="muted" role="status" style={{ fontSize: 14, margin: '0 0 14px' }}>
         {filtered.length} {filtered.length === 1 ? 'entry' : 'entries'} found

@@ -37,8 +37,8 @@ export default function ShelfWall({ entries, showHobby = false }: { entries: Ent
         return (
           <section key={year ?? 'undated'} aria-label={year ? `Finished in ${year}` : 'Finished, date not recorded'}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 16, borderBottom: '1px solid var(--border-dim)', paddingBottom: 8 }}>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: year ? 26 : 16, fontWeight: 700, color: 'var(--text-hi)', margin: 0 }}>
-                {year ?? 'DATE NOT RECORDED'}
+              <h2 className={year ? 'num' : 'section-title'} style={year ? { fontSize: 26, fontWeight: 400, color: 'var(--text-hi)', margin: 0 } : undefined}>
+                {year ?? 'Date not recorded'}
               </h2>
               <span style={{ fontSize: 14, color: 'var(--text-dim)' }}>
                 {totals.get(year)} finished

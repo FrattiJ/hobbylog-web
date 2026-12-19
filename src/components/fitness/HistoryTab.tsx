@@ -302,7 +302,7 @@ function WorkoutEditor({ workout, groups, notes, onCancel, onSaved }: {
   return (
     <div style={{ padding: '0 14px 14px', borderTop: '1px solid var(--border-dim)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, margin: '12px 0 4px' }}>
-        <Label>Editing This Session</Label>
+        <Label>Editing this session</Label>
         <Button variant="quiet" onClick={onCancel}><X size={13} /> Cancel</Button>
       </div>
 

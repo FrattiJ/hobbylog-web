@@ -158,7 +158,7 @@ function ExerciseLibrary({ exercises, onChanged }: { exercises: Exercise[]; onCh
 
   return (
     <>
-      <Rule>Your Exercises</Rule>
+      <Rule>Your exercises</Rule>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10 }}>
         <Label>{exercises.length} in your library</Label>
         <Button variant="ghost" onClick={() => setOpen(!open)}>
@@ -369,7 +369,7 @@ function RoutineEditor({ routine, allExercises, onExerciseCreated, onDone }: {
   return (
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <Label>{routine ? 'Edit Routine' : 'New Routine'}</Label>
+        <Label>{routine ? 'Edit routine' : 'New routine'}</Label>
         <Button variant="quiet" onClick={onDone}><X size={14} /> Cancel</Button>
       </div>
 

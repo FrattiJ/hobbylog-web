@@ -84,6 +84,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   const [saveState, setSaveState] = useState<SaveState>('idle')
   // A finish date this page filled in, so stepping back off Completed clears it.
   const finishedHere = useRef(false)
+  const filledByFinish = useRef<{ from: number; to: number } | null>(null)
 
   // Notes and review are typed, so they are this page's own and save as you go.
   const [notes, setNotes] = useState(entry.notes ?? '')
@@ -154,23 +155,28 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
     if (next === 'in_progress' && !entry.date_started) patch.date_started = today
     if (next === 'completed' && !entry.date_completed) { patch.date_completed = today; finishedHere.current = true }
     else if (status === 'completed' && finishedHere.current) { patch.date_completed = null; finishedHere.current = false }
-    let nextProgress = progress
+    // Stepping off Completed puts back the progress that finishing filled in, unless it changed since.
+    const fill = filledByFinish.current
+    filledByFinish.current = null
+    const base = status === 'completed' && fill && fill.to === progress ? fill.from : progress
+    let nextProgress = base
     if (isPercent) {
       // The checklist sets the percentage when there is one; otherwise the status does.
       const done = checklist.filter((i) => i.done).length
-      nextProgress = checklist.length ? Math.round((done / checklist.length) * 100) : next === 'completed' ? 100 : next === 'backlog' ? 0 : progress
+      nextProgress = checklist.length ? Math.round((done / checklist.length) * 100) : next === 'completed' ? 100 : next === 'backlog' ? 0 : base
       patch.progress_total = 100
-    } else if (next === 'completed' && !isGame && entry.progress_total != null && progress < entry.progress_total) {
+    } else if (next === 'completed' && !isGame && entry.progress_total != null && base < entry.progress_total) {
       // Finishing fills the bar, but never for games: their hours are what you played.
       nextProgress = entry.progress_total
     }
     // A recipe marked Made has been made at least once, logged or not.
     if (isRecipe && next === 'completed' && nextProgress < 1) nextProgress = 1
+    if (next === 'completed' && nextProgress !== progress) filledByFinish.current = { from: progress, to: nextProgress }
     if (nextProgress !== progress) patch.progress_current = nextProgress
     setStatus(next); setProgress(nextProgress)
     // Ranks only move when something joins or leaves the backlog.
     const ranksMove = before.status === 'backlog' || next === 'backlog'
-    await persist(patch, () => { setStatus(before.status); setProgress(before.progress) }, 'Could not change the status. Try again.',
+    await persist(patch, () => { setStatus(before.status); setProgress(before.progress); filledByFinish.current = fill }, 'Could not change the status. Try again.',
       ranksMove ? () => normalizeBacklogPriorities(entry.hobby_category as HobbyCategory) : undefined)
   }
 

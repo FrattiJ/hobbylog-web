@@ -119,6 +119,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }), [])
 
   const enabledHobbies = HOBBIES.filter((h) => enabledIds.includes(h.id))
+  const pageHobby = enabledHobbies.find((h) => !h.customSection && pathname === `/${h.id}`)?.id
 
   const loading = (
     <div className="app" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-busy="true">
@@ -177,7 +178,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             </button>
           </nav>
 
-          {adding && <QuickAddPanel onClose={() => setAdding(false)} />}
+          {adding && <QuickAddPanel initial={pageHobby} onClose={() => setAdding(false)} />}
           {logFor !== null && <QuickLogModal entryId={logFor || undefined} onClose={() => setLogFor(null)} />}
           {showWhatsNew && <WhatsNew onClose={() => setShowWhatsNew(false)} />}
         </div>

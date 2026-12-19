@@ -9,6 +9,7 @@ import { insertEntry, moveEntryToRank } from '@/lib/db'
 import { searchCatalog, searchTypeFor, fetchCatalogDetails, type CatalogHit } from '@/lib/search'
 import { compressImage } from '@/lib/image'
 import Dialog from './ui/Dialog'
+import { useConfirm } from './ConfirmDialog'
 import { accentVar } from './ui/accent'
 import ProjectChecklist, { type ChecklistItem } from './ProjectChecklist'
 import type { HobbyCategory, EntryStatus, BookSubtype } from '@/types/database'
@@ -22,6 +23,7 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
 }) {
   const hobby = HOBBY_MAP[hobbyId]
   const accent = hobby.accent
+  const confirm = useConfirm()
 
   const [bookSubtype, setBookSubtype] = useState<BookSubtype>('book')
   const [query, setQuery] = useState('')
@@ -194,10 +196,28 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
     setSelected(null); setManual(false); setTitle(''); setCoverUrl(''); setProgressTotal(''); setGameTTB(''); setTtbTiers(null)
   }
 
+  // Anything filled in by hand makes leaving ask first. A search pick on its
+  // own is quick to find again.
+  const filledIn = !onSearchStep && !!(
+    (!selected && (title.trim() || progressTotal || gameTTB || coverUrl)) ||
+    notes.trim() || rating || rankInput || dateStarted || dateCompleted || volumeCurrent ||
+    checklist.length || recipe !== EMPTY_RECIPE || status !== 'backlog' || isPrivate
+  )
+  async function leave(then: () => void) {
+    if (filledIn && !(await confirm({
+      title: 'Discard this entry?',
+      body: 'What you filled in has not been added yet.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep Editing',
+      danger: true,
+    }))) return
+    then()
+  }
+
   const lead = !onSearchStep && searchType
     ? <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={backToSearch} aria-label="Back to the search"><ArrowLeft size={18} aria-hidden="true" /></button>
     : onBack
-      ? <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onBack} aria-label="Pick a different hobby"><ArrowLeft size={18} aria-hidden="true" /></button>
+      ? <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => leave(onBack)} aria-label="Pick a different hobby"><ArrowLeft size={18} aria-hidden="true" /></button>
       : undefined
 
   const subtypeChips = hobbyId === 'books' && (
@@ -212,10 +232,10 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
   )
 
   return (
-    <Dialog title={`Add to ${hobby.pluralLabel}`} onClose={onClose} width={540} lead={lead}
+    <Dialog title={`Add to ${hobby.pluralLabel}`} onClose={() => leave(onClose)} width={540} lead={lead}
       footer={onSearchStep ? undefined : (
         <>
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn" onClick={() => leave(onClose)}>Cancel</button>
           <button type="button" className="btn btn-primary" onClick={save} disabled={saving || !title.trim()}>{saving ? 'Adding…' : `Add ${kindLabel}`}</button>
         </>
       )}>

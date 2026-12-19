@@ -86,7 +86,7 @@ export default function WeighInCard({ onLogged }: { onLogged?: () => void }) {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: showInput ? 9 : 6 }}>
         <Scale size={13} style={{ color: ink(BLUE), flexShrink: 0 }} />
-        <Label>Today&apos;s Weigh-In</Label>
+        <Label>Today&apos;s weigh-in</Label>
       </div>
 
       {showInput ? (

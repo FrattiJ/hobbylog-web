@@ -334,7 +334,7 @@ export default function TodayTab() {
       <>
         {recap && <RecapCard recap={recap} onDismiss={() => setRecap(null)} />}
         <WeighInCard />
-        <Rule>{recap ? 'Start Another Session' : 'Start a Session'}</Rule>
+        <Rule>{recap ? 'Start another session' : 'Start a session'}</Rule>
         {todays.length > 0 && (
           <>
             <Label style={{ marginBottom: 8 }}>
@@ -355,7 +355,7 @@ export default function TodayTab() {
         {others.length > 0 && (
           <>
             <Label style={{ marginBottom: 8 }}>
-              {todays.length > 0 ? 'Other Routines' : `Nothing scheduled for ${DAY_FULL[todayDow]}`}
+              {todays.length > 0 ? 'Other routines' : `Nothing scheduled for ${DAY_FULL[todayDow]}`}
             </Label>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
               {others.map((r) => (
@@ -370,7 +370,7 @@ export default function TodayTab() {
           </>
         )}
         <Empty
-          title={routines.length ? 'Or Go Freestyle' : 'No routines yet'}
+          title={routines.length ? 'Or go freestyle' : 'No routines yet'}
           hint={routines.length
             ? 'Pick exercises as you go and log sets without a routine.'
             : 'Build a routine on the Routines tab, or just start adding exercises here and log as you go.'}
@@ -487,7 +487,7 @@ export default function TodayTab() {
         <Plus size={13} /> Add Exercise
       </Button>
 
-      <Rule>Session Details</Rule>
+      <Rule>Session details</Rule>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
         <div>
           <Label style={{ marginBottom: 5 }}>Date</Label>

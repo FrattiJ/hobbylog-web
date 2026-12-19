@@ -144,7 +144,7 @@ export default function ExercisePicker({ mine, onPick, onClose }: {
       <div style={{ maxHeight: '52vh', overflowY: 'auto', marginTop: 14 }}>
         {mineHits.length > 0 && (
           <>
-            <Label style={{ marginBottom: 6 }}>Your Exercises</Label>
+            <Label style={{ marginBottom: 6 }}>Your exercises</Label>
             {mineHits.map((e) => (
               <Row
                 key={e.id} name={e.name} disabled={busy}

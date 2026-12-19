@@ -8,8 +8,9 @@ import Dialog from './ui/Dialog'
 import { accentVar } from './ui/accent'
 import type { HobbyCategory } from '@/types/database'
 
-export default function QuickAddPanel({ onClose, onAdded }: { onClose: () => void; onAdded?: () => void }) {
-  const [selected, setSelected] = useState<HobbyCategory | null>(null)
+// Opened from a hobby's own page, it goes straight to that hobby's form.
+export default function QuickAddPanel({ initial, onClose, onAdded }: { initial?: HobbyCategory; onClose: () => void; onAdded?: () => void }) {
+  const [selected, setSelected] = useState<HobbyCategory | null>(initial ?? null)
   const { enabledHobbies } = useHobbies()
 
   if (selected) {

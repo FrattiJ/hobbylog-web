@@ -98,7 +98,7 @@ function ShelfPreview() {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 14, borderBottom: '1px solid var(--border-dim)', paddingBottom: 8 }}>
-        <span style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 700, color: 'var(--text-hi)' }}>2026</span>
+        <span className="num" style={{ fontSize: 22, color: 'var(--text-hi)' }}>2026</span>
         <span style={{ fontSize: 14, color: 'var(--text-dim)' }}>4 finished</span>
       </div>
       <div className="landing-tiles landing-tiles-4" style={{ maxWidth: 520 }}>
@@ -119,7 +119,7 @@ function TimelinePreview() {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 12, borderBottom: '1px solid var(--border-dim)', paddingBottom: 8 }}>
-        <span style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 700, color: 'var(--text-hi)' }}>NOVEMBER 2026</span>
+        <span style={{ fontSize: 17, fontWeight: 600, color: 'var(--text-hi)' }}>November 2026</span>
         <span style={{ fontSize: 13, color: 'var(--text-dim)' }}>1 finished, 1 started, 2h30m logged</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

@@ -234,7 +234,7 @@ export default function SwapExercise({ target, mine, inSession, onPick, onTarget
       <div style={{ maxHeight: '50vh', overflowY: 'auto', marginTop: 14 }}>
         {ownedShown.length > 0 && (
           <>
-            <Label style={{ marginBottom: 6 }}>Your Exercises</Label>
+            <Label style={{ marginBottom: 6 }}>Your exercises</Label>
             {ownedShown.map((o) => (
               <Row
                 key={o.key} name={o.name} disabled={busy} onClick={() => pick(o)}

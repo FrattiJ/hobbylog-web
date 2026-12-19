@@ -430,7 +430,7 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
           <span style={{ flex: 1 }} />
           {modeButtons}
         </div>
-        <button type="button" className="btn lib-tools-narrow" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+        <button type="button" className="btn filters-btn" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
           <SlidersHorizontal size={16} aria-hidden="true" /> Filters{activeFilters > 0 && <span className="count num">{activeFilters}</span>}
         </button>
       </div>

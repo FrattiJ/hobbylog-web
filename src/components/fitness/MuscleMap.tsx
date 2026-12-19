@@ -118,7 +118,7 @@ export function SessionMusclesPanel({ work, width }: { work: SessionWork[]; widt
         {session.unmapped.length > 0 && (
           <p style={{ fontSize: 13, color: 'var(--text-dim)', lineHeight: 1.55, margin: '8px 0 0' }}>
             Not on the map: {session.unmapped.join(', ')}. Give {session.unmapped.length === 1 ? 'it' : 'them'} a
-            muscle under Routines, Your Exercises.
+            muscle under Routines, Your exercises.
           </p>
         )}
       </div>

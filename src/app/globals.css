@@ -132,12 +132,10 @@ select, option { background-color: var(--bg-card); color: var(--text-hi); }
 .font-display { font-family: var(--font-display); }
 .font-mono    { font-family: var(--font-mono); }
 
-/* Page headings */
-h1, h2, h3 { font-family: var(--font-display); letter-spacing: 0.04em; text-wrap: balance; }
-/* Headings set in the display face are the one place capitals stay: page and
-   section titles. Keyed on the font so that a heading in the body face, or one
-   that opts out (an entry's own title), keeps the case it was written in. */
-h1[style*='--font-display'], h2[style*='--font-display'], h3[style*='--font-display'] { text-transform: uppercase; }
+/* Headings read in the body face. The display face is kept for page titles
+   (.page-title), an entry's own title and the wordmark, which set it
+   themselves; the landing page keeps it for its headings below. */
+h1, h2, h3 { font-family: var(--font-body); text-wrap: balance; }
 p { text-wrap: pretty; }
 
 /* Monospace labels */
@@ -376,7 +374,7 @@ input[type='date']::-webkit-calendar-picker-indicator { filter: invert(0.4); }
   .landing-nav, .landing main > *, .landing-footer { width: calc(100% - 32px); }
 }
 .landing-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 0; }
-.landing h1, .landing h2 { margin: 0; color: var(--text-hi); }
+.landing h1, .landing h2 { margin: 0; color: var(--text-hi); font-family: var(--font-display); letter-spacing: 0.04em; }
 .landing p { margin: 0; color: var(--text-mid); }
 
 .landing-link {
