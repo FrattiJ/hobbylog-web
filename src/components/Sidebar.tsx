@@ -97,14 +97,18 @@ export default function Sidebar({ profile, open, onNavigate }: {
       </nav>
 
       <div className="sidebar-foot">
-        <Link href="/settings" className="profile-link" aria-current={cleanPath(pathname) === '/settings' ? 'page' : undefined}>
-          <Avatar url={profile?.avatar_url} name={name} />
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
-            <span style={{ display: 'block', fontSize: 13, color: 'var(--text-dim)' }}>Settings</span>
-          </span>
-          <Settings size={16} aria-hidden="true" style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
-        </Link>
+        <div className="profile-row">
+          <Link href="/profile" className="profile-link" aria-current={cleanPath(pathname) === '/profile' ? 'page' : undefined}>
+            <Avatar url={profile?.avatar_url} name={name} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+              <span style={{ display: 'block', fontSize: 13, color: 'var(--text-dim)' }}>Profile</span>
+            </span>
+          </Link>
+          <Link href="/settings" className="btn btn-ghost btn-icon" aria-label="Settings" aria-current={cleanPath(pathname) === '/settings' ? 'page' : undefined}>
+            <Settings size={18} aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </aside>
   )

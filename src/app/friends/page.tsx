@@ -2,11 +2,11 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { UserPlus, Check, X, Undo2, Star, Link2, Share2, Users } from 'lucide-react'
+import { UserPlus, Check, X, Undo2, Star, Users } from 'lucide-react'
 import {
   searchUsers, friendSuggestions, sendFriendRequest, listFriends, listIncomingRequests,
   listOutgoingRequests, respondToRequest, removeFriend, cancelFriendRequest,
-  getProfile, getFriendsFeed, getFriendEntries, getAllEntries, getInviteCode, resetInviteCode, PROFILE_CHANGED_EVENT,
+  getProfile, getFriendsFeed, getFriendEntries, getAllEntries, PROFILE_CHANGED_EVENT,
   type UserRef, type FriendView, type FeedItem, type Suggestion,
 } from '@/lib/db'
 import { HOBBY_MAP } from '@/lib/hobbies'
@@ -20,6 +20,7 @@ import { useConfirm } from '@/components/ConfirmDialog'
 import { useToast } from '@/components/Toast'
 import { accentVar } from '@/components/ui/accent'
 import Avatar from '@/components/ui/Avatar'
+import InviteCard from '@/components/InviteCard'
 
 type Tab = 'feed' | 'friends' | 'find'
 const TABS: Tab[] = ['feed', 'friends', 'find']
@@ -70,7 +71,6 @@ function FriendsInner() {
   const [selected, setSelected] = useState<{ id: string; username: string; avatar_url: string | null; entryId?: string } | null>(null)
 
   const [myHandle, setMyHandle] = useState('')
-  const [inviteCode, setInviteCode] = useState<string | null>(null)
   const [friends, setFriends] = useState<FriendView[]>([])
   const [incoming, setIncoming] = useState<FriendView[]>([])
   const [outgoing, setOutgoing] = useState<FriendView[]>([])
@@ -94,7 +94,6 @@ function FriendsInner() {
     ]).catch(() => {}).finally(() => setLoaded(true))
     friendSuggestions().then(setSuggestions).catch(() => {})
     getProfile().then((p) => setMyHandle(p.username ?? '')).catch(() => {})
-    getInviteCode().then(setInviteCode).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -128,28 +127,6 @@ function FriendsInner() {
     return () => clearTimeout(t)
   }, [query])
 
-  const inviteUrl = inviteCode && typeof window !== 'undefined' ? `${window.location.origin}/friends?invite=${inviteCode}` : ''
-
-  async function copyInvite() {
-    if (!inviteUrl) return
-    try { await navigator.clipboard.writeText(inviteUrl); success('Invite link copied') }
-    catch { toastError('Could not copy. Select the link and copy it yourself.') }
-  }
-  async function newInvite() {
-    if (!(await confirm({
-      title: 'Make a new invite link?',
-      body: 'Your current link stops working, so anyone it was forwarded to can no longer use it. Friends you already have stay friends.',
-      confirmLabel: 'Make New Link',
-    }))) return
-    try { setInviteCode(await resetInviteCode()); success('New invite link ready') }
-    catch { toastError('Could not make a new link. Try again.') }
-  }
-  async function shareInvite() {
-    if (!inviteUrl) return
-    try { await navigator.share({ title: 'Join me on Hobbylog', text: 'Track what you play, watch, read and make, and see what I am into.', url: inviteUrl }) }
-    catch { /* closing the share sheet is not an error */ }
-  }
-
   async function add(u: UserRef) {
     try { await sendFriendRequest(u.user_id); setRequested((p) => new Set(p).add(u.user_id)); load() }
     catch (e) { toastError((e as Error).message) }
@@ -173,7 +150,6 @@ function FriendsInner() {
   }
 
   const knownIds = useMemo(() => new Set([...friends, ...incoming, ...outgoing].map((f) => f.user_id)), [friends, incoming, outgoing])
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   if (selected) {
     return (
@@ -192,23 +168,6 @@ function FriendsInner() {
     return <button type="button" className="btn btn-sm" onClick={() => add(u)}><UserPlus size={14} aria-hidden="true" /> Add</button>
   }
 
-  const inviteCard = (
-    <section className="card invite-card" aria-labelledby="invite-title">
-      <h2 id="invite-title" className="card-title">Invite a friend</h2>
-      <p className="hint" style={{ margin: '4px 0 12px' }}>
-        Send your link to anyone. When they open it and sign in, or sign up first, you are friends straight away.
-      </p>
-      <div className="invite-link">
-        <input className="input" readOnly value={inviteUrl || 'Making your link…'} aria-label="Your invite link" onFocus={(e) => e.currentTarget.select()} />
-        <button type="button" className="btn" onClick={copyInvite} disabled={!inviteUrl}><Link2 size={16} aria-hidden="true" /> Copy</button>
-        {canShare && <button type="button" className="btn btn-primary" onClick={shareInvite} disabled={!inviteUrl}><Share2 size={16} aria-hidden="true" /> Share</button>}
-      </div>
-      <p className="hint" style={{ marginTop: 10 }}>
-        {myHandle && <>Friends can also search for you as <strong style={{ color: 'var(--text-hi)' }}>{myHandle}</strong>. </>}
-        Shared it too widely? <button type="button" className="link-btn" onClick={newInvite} disabled={!inviteUrl}>Make a new link</button>
-      </p>
-    </section>
-  )
 
   return (
     <div className="page narrow">
@@ -336,7 +295,7 @@ function FriendsInner() {
 
       {tab === 'find' && (
         <div className="find-people">
-          {inviteCard}
+          <InviteCard handle={myHandle} />
 
           <section className="card" aria-labelledby="search-title">
             <h2 id="search-title" className="card-title" style={{ marginBottom: 10 }}>Search by name</h2>

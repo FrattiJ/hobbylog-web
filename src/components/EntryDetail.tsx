@@ -359,7 +359,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
             {readEstimate && (
               <p className="hint" style={{ margin: '-6px 0 0' }}>
                 {readEstimate}
-                {readingPace() === DEFAULT_READ_SEC_PER_PAGE && <> Time a page in <Link href="/settings" className="ink">Settings</Link> to use your own pace.</>}
+                {readingPace() === DEFAULT_READ_SEC_PER_PAGE && <> Time a page in <Link href="/settings?s=time" className="ink">Settings</Link> to use your own pace.</>}
               </p>
             )}
             {!hobby?.hideRating && (

@@ -397,7 +397,7 @@ export default function SuggestionsPage() {
               {windows.length === 0 && (
                 <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 16px', lineHeight: 1.7 }}>
                   No weekly windows declared, so this is a one-off answer. Set them up in{' '}
-                  <Link href="/settings" className="ink" style={{ ...accentVar('#d97706') }}>Settings &rarr; Hobby Time</Link>.
+                  <Link href="/settings?s=time" className="ink" style={{ ...accentVar('#d97706') }}>Settings &rarr; Hobby Time</Link>.
                 </p>
               )}
 
