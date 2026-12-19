@@ -23,10 +23,6 @@ import { accentVar } from '@/components/ui/accent'
 type Tab = 'feed' | 'friends' | 'find'
 const TABS: Tab[] = ['feed', 'friends', 'find']
 
-// The feed is what friends did with things: finished, started, dropped. A
-// backlog or wishlist addition is housekeeping, not news.
-const NEWS = new Set(['completed', 'in_progress', 'dropped'])
-
 function activityVerb(e: Entry): string {
   if (e.status === 'completed') return HOBBY_MAP[e.hobby_category]?.recipe ? 'made' : 'finished'
   if (e.status === 'dropped') return 'dropped'
@@ -187,7 +183,6 @@ function FriendsInner() {
   }
 
   const knownIds = useMemo(() => new Set([...friends, ...incoming, ...outgoing].map((f) => f.user_id)), [friends, incoming, outgoing])
-  const news = feed.filter(({ entry }) => NEWS.has(entry.status))
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   if (selected) {
@@ -262,7 +257,7 @@ function FriendsInner() {
       </div>
 
       {tab === 'feed' && (
-        loaded && news.length === 0 ? (
+        loaded && feed.length === 0 ? (
           <div className="empty">
             <h2 className="empty-title">{friends.length ? 'Quiet so far' : 'Your feed fills up with friends'}</h2>
             <p>{friends.length
@@ -272,7 +267,7 @@ function FriendsInner() {
           </div>
         ) : (
           <ul className="feed">
-            {news.map(({ entry: e, friend: f }) => {
+            {feed.map(({ entry: e, friend: f }) => {
               const hobby = HOBBY_MAP[e.hobby_category]
               const review = e.status === 'completed' ? reviewOf(e) : ''
               return (
