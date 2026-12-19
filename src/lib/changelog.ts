@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       'A new layout: Home, Search (or press /) and What Next lead the sidebar, with Add and Log side by side at the top. On a phone, Home, What Next, Add, Log and Menu sit along the bottom of the screen',
       'Home is down to four parts: what you are in the middle of (each with its own Log button), the month so far, your library in figures, and what you finished lately',
-      'Entry pages show first and edit second: status, progress and rating save the moment you change them, Log Session opens right on the page, and dates, totals, visibility and Delete live under Edit Details',
+      'Entry pages show first and edit second: status, progress and rating save the moment you change them, Log Session opens the same Log as every other Log button, and dates, totals, visibility and Delete live under Edit Details',
       'Notes are always open on an entry and save as you type. Anything you finish gets its own review, started from your notes or written fresh; friends see the review, not your notes',
       'On a phone, sorting and filtering a library sits behind one Filters button; Add starts with the search; and every screen now shares the same buttons, tabs, cards and fields in both themes',
     ],

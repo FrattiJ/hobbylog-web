@@ -1,0 +1,786 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T13:47:18+00:00",
+  "title": "Design System: Hobbylog",
+  "extensions": {
+    "colorMeta": {
+      "hangar-night": {
+        "role": "neutral",
+        "displayName": "Hangar (night)",
+        "canonical": "#080a0e",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#252629",
+          "#434549",
+          "#63666b",
+          "#86898e",
+          "#abaeb2",
+          "#cfd1d5",
+          "#edeef2"
+        ]
+      },
+      "panel-night": {
+        "role": "neutral",
+        "displayName": "Panel (night)",
+        "canonical": "#090c10",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#24272a",
+          "#424549",
+          "#63666c",
+          "#86898f",
+          "#abaeb3",
+          "#ced1d5",
+          "#eceff2"
+        ]
+      },
+      "plate-night": {
+        "role": "neutral",
+        "displayName": "Plate (night)",
+        "canonical": "#0d1117",
+        "tonalRamp": [
+          "#090b0e",
+          "#24272b",
+          "#41454b",
+          "#61666e",
+          "#858991",
+          "#aaaeb5",
+          "#ced1d7",
+          "#eceff3"
+        ]
+      },
+      "seam-night": {
+        "role": "neutral",
+        "displayName": "Seam (night)",
+        "canonical": "#1a2a3a",
+        "tonalRamp": [
+          "#060c12",
+          "#1e2732",
+          "#394754",
+          "#57687a",
+          "#7a8b9d",
+          "#a1b0bf",
+          "#c6d3df",
+          "#e6f0fa"
+        ]
+      },
+      "rivet-night": {
+        "role": "neutral",
+        "displayName": "Rivet (night)",
+        "canonical": "#2a3d52",
+        "tonalRamp": [
+          "#050c14",
+          "#1c2734",
+          "#374758",
+          "#55687e",
+          "#788ba1",
+          "#9fb0c3",
+          "#c5d3e2",
+          "#e4f0fd"
+        ]
+      },
+      "field-edge-night": {
+        "role": "neutral",
+        "displayName": "Field Edge (night)",
+        "canonical": "#46607a",
+        "tonalRamp": [
+          "#040c16",
+          "#192836",
+          "#33475b",
+          "#506982",
+          "#738ca5",
+          "#9bb1c6",
+          "#c2d3e5",
+          "#e2f0ff"
+        ]
+      },
+      "text-bright-night": {
+        "role": "neutral",
+        "displayName": "Text Bright (night)",
+        "canonical": "#f0f4f8",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#252728",
+          "#434548",
+          "#63666a",
+          "#86898d",
+          "#abaeb1",
+          "#cfd1d4",
+          "#edeff1"
+        ]
+      },
+      "text-steady-night": {
+        "role": "neutral",
+        "displayName": "Text Steady (night)",
+        "canonical": "#a9b4c2",
+        "tonalRamp": [
+          "#080b10",
+          "#21272e",
+          "#3e464f",
+          "#5e6773",
+          "#818a96",
+          "#a7afb9",
+          "#cbd2da",
+          "#e9eff6"
+        ]
+      },
+      "text-quiet-night": {
+        "role": "neutral",
+        "displayName": "Text Quiet (night)",
+        "canonical": "#7590ab",
+        "tonalRamp": [
+          "#040c15",
+          "#192836",
+          "#34475a",
+          "#506981",
+          "#748ca4",
+          "#9cb1c5",
+          "#c2d3e5",
+          "#e2f0ff"
+        ]
+      },
+      "hangar-day": {
+        "role": "neutral",
+        "displayName": "Hangar (day)",
+        "canonical": "#dde4ec",
+        "tonalRamp": [
+          "#090b0e",
+          "#23272b",
+          "#41454b",
+          "#61676d",
+          "#848a90",
+          "#a9aeb4",
+          "#cdd1d6",
+          "#ebeff3"
+        ]
+      },
+      "panel-day": {
+        "role": "neutral",
+        "displayName": "Panel (day)",
+        "canonical": "#e4eaf1",
+        "tonalRamp": [
+          "#090b0d",
+          "#24272a",
+          "#42454a",
+          "#62676c",
+          "#858a8f",
+          "#aaaeb3",
+          "#ced1d5",
+          "#eceff2"
+        ]
+      },
+      "plate-day": {
+        "role": "neutral",
+        "displayName": "Plate (day)",
+        "canonical": "#eef2f7",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#252729",
+          "#434548",
+          "#63666a",
+          "#86898d",
+          "#abaeb2",
+          "#cfd1d4",
+          "#edeff1"
+        ]
+      },
+      "seam-day": {
+        "role": "neutral",
+        "displayName": "Seam (day)",
+        "canonical": "#b4c2d2",
+        "tonalRamp": [
+          "#070c11",
+          "#20272f",
+          "#3d4651",
+          "#5c6775",
+          "#7f8a98",
+          "#a5afbb",
+          "#c9d2dc",
+          "#e8eff7"
+        ]
+      },
+      "rivet-day": {
+        "role": "neutral",
+        "displayName": "Rivet (day)",
+        "canonical": "#94a6ba",
+        "tonalRamp": [
+          "#060c12",
+          "#1e2731",
+          "#3a4654",
+          "#586879",
+          "#7b8b9c",
+          "#a2b0bf",
+          "#c7d2df",
+          "#e6f0fa"
+        ]
+      },
+      "field-edge-day": {
+        "role": "neutral",
+        "displayName": "Field Edge (day)",
+        "canonical": "#71869d",
+        "tonalRamp": [
+          "#050c14",
+          "#1c2734",
+          "#384757",
+          "#55687d",
+          "#788ba0",
+          "#a0b0c2",
+          "#c5d3e2",
+          "#e5f0fd"
+        ]
+      },
+      "text-bright-day": {
+        "role": "neutral",
+        "displayName": "Text Bright (day)",
+        "canonical": "#10161d",
+        "tonalRamp": [
+          "#090b0f",
+          "#23272c",
+          "#40464c",
+          "#60676f",
+          "#838a92",
+          "#a8afb6",
+          "#ccd1d8",
+          "#ebeff4"
+        ]
+      },
+      "text-steady-day": {
+        "role": "neutral",
+        "displayName": "Text Steady (day)",
+        "canonical": "#3e4c5c",
+        "tonalRamp": [
+          "#070c12",
+          "#1f2730",
+          "#3b4653",
+          "#5a6878",
+          "#7d8b9b",
+          "#a3afbd",
+          "#c8d2de",
+          "#e7eff9"
+        ]
+      },
+      "text-quiet-day": {
+        "role": "neutral",
+        "displayName": "Text Quiet (day)",
+        "canonical": "#44607c",
+        "tonalRamp": [
+          "#030c16",
+          "#182837",
+          "#32475c",
+          "#4e6984",
+          "#728ca7",
+          "#9ab1c8",
+          "#c0d3e7",
+          "#e1f1ff"
+        ]
+      },
+      "signal-violet": {
+        "role": "primary",
+        "displayName": "Signal Violet",
+        "canonical": "#a577f2",
+        "tonalRamp": [
+          "#12002a",
+          "#301155",
+          "#512c85",
+          "#7548b8",
+          "#976fdc",
+          "#b99af6",
+          "#dac2ff",
+          "#f6e2ff"
+        ]
+      },
+      "signal-violet-fill": {
+        "role": "primary",
+        "displayName": "Signal Violet Fill",
+        "canonical": "#6d3fd6",
+        "tonalRamp": [
+          "#100033",
+          "#2b0963",
+          "#4a2698",
+          "#6c42d0",
+          "#8c6cf3",
+          "#af99ff",
+          "#d1c2ff",
+          "#eee3ff"
+        ]
+      },
+      "signal-violet-fill-hover": {
+        "role": "primary",
+        "displayName": "Signal Violet Fill (hover)",
+        "canonical": "#7a4ce0",
+        "tonalRamp": [
+          "#100032",
+          "#2c0961",
+          "#4c2695",
+          "#6e42cd",
+          "#8f6cf1",
+          "#b199ff",
+          "#d3c1ff",
+          "#f0e2ff"
+        ]
+      },
+      "focus-violet-night": {
+        "role": "primary",
+        "displayName": "Focus Violet (night)",
+        "canonical": "#c4b5fd",
+        "tonalRamp": [
+          "#0d061e",
+          "#281f43",
+          "#473c6c",
+          "#695a98",
+          "#8c7ebb",
+          "#b0a5da",
+          "#d2caf6",
+          "#efe9ff"
+        ]
+      },
+      "focus-violet-day": {
+        "role": "primary",
+        "displayName": "Focus Violet (day)",
+        "canonical": "#5b21b6",
+        "tonalRamp": [
+          "#110031",
+          "#2d0a61",
+          "#4c2694",
+          "#6f42cb",
+          "#906cef",
+          "#b299ff",
+          "#d4c1ff",
+          "#f0e2ff"
+        ]
+      },
+      "alarm-red-night": {
+        "role": "tertiary",
+        "displayName": "Alarm Red (night)",
+        "canonical": "#f15959",
+        "tonalRamp": [
+          "#270000",
+          "#530004",
+          "#830c19",
+          "#b62830",
+          "#dc5755",
+          "#fa8883",
+          "#ffb3ad",
+          "#ffd7d1"
+        ]
+      },
+      "alarm-red-day": {
+        "role": "tertiary",
+        "displayName": "Alarm Red (day)",
+        "canonical": "#a42727",
+        "tonalRamp": [
+          "#240000",
+          "#4e0407",
+          "#7c1e1d",
+          "#ad3834",
+          "#d26159",
+          "#f18f86",
+          "#ffb8b0",
+          "#ffdbd3"
+        ]
+      },
+      "alarm-red-fill": {
+        "role": "tertiary",
+        "displayName": "Alarm Red Fill",
+        "canonical": "#c62828",
+        "tonalRamp": [
+          "#270000",
+          "#540000",
+          "#84070e",
+          "#b82424",
+          "#df554c",
+          "#fc877c",
+          "#ffb3a8",
+          "#ffd6cc"
+        ]
+      },
+      "hobby-games": {
+        "role": "tertiary",
+        "displayName": "Games (hobby)",
+        "canonical": "#a577f2",
+        "tonalRamp": [
+          "#12002a",
+          "#301155",
+          "#512c85",
+          "#7548b8",
+          "#976fdc",
+          "#b99af6",
+          "#dac2ff",
+          "#f6e2ff"
+        ]
+      },
+      "hobby-movies": {
+        "role": "tertiary",
+        "displayName": "Movies (hobby)",
+        "canonical": "#e66565",
+        "tonalRamp": [
+          "#230000",
+          "#4d040c",
+          "#7b1d23",
+          "#ac373b",
+          "#d26060",
+          "#f08e8b",
+          "#ffb8b4",
+          "#ffdad6"
+        ]
+      },
+      "hobby-tv": {
+        "role": "tertiary",
+        "displayName": "Tv (hobby)",
+        "canonical": "#5f8df1",
+        "tonalRamp": [
+          "#00062b",
+          "#0b2157",
+          "#214087",
+          "#3860bb",
+          "#5c86de",
+          "#88adf9",
+          "#b1d1ff",
+          "#d4efff"
+        ]
+      },
+      "hobby-books": {
+        "role": "tertiary",
+        "displayName": "Books (hobby)",
+        "canonical": "#d97706",
+        "tonalRamp": [
+          "#200000",
+          "#481300",
+          "#732d00",
+          "#a24900",
+          "#c7701a",
+          "#e59b5f",
+          "#ffc292",
+          "#ffe3bc"
+        ]
+      },
+      "hobby-projects": {
+        "role": "tertiary",
+        "displayName": "Projects (hobby)",
+        "canonical": "#05a271",
+        "tonalRamp": [
+          "#001304",
+          "#003319",
+          "#005633",
+          "#007c50",
+          "#2ca074",
+          "#6dc29b",
+          "#9fe2c2",
+          "#c7fde2"
+        ]
+      },
+      "hobby-fitness": {
+        "role": "tertiary",
+        "displayName": "Fitness (hobby)",
+        "canonical": "#f25b0c",
+        "tonalRamp": [
+          "#270000",
+          "#540000",
+          "#840e00",
+          "#b82a00",
+          "#de591e",
+          "#fb8b60",
+          "#ffb693",
+          "#ffd9bc"
+        ]
+      },
+      "hobby-art": {
+        "role": "tertiary",
+        "displayName": "Art (hobby)",
+        "canonical": "#8183f4",
+        "tonalRamp": [
+          "#08022b",
+          "#1f1b58",
+          "#3a3788",
+          "#5856bc",
+          "#797ce0",
+          "#9fa5fa",
+          "#c4caff",
+          "#e3e9ff"
+        ]
+      },
+      "hobby-cooking": {
+        "role": "tertiary",
+        "displayName": "Cooking (hobby)",
+        "canonical": "#0ea194",
+        "tonalRamp": [
+          "#00120e",
+          "#00312b",
+          "#00534b",
+          "#00796e",
+          "#2c9c91",
+          "#6dbfb4",
+          "#9fe0d6",
+          "#c7fbf3"
+        ]
+      },
+      "status-wishlist": {
+        "role": "tertiary",
+        "displayName": "Wishlist (status)",
+        "canonical": "#ed539f",
+        "tonalRamp": [
+          "#25000e",
+          "#50002b",
+          "#7f004c",
+          "#b11e6f",
+          "#d75092",
+          "#f583b5",
+          "#ffafd7",
+          "#ffd3f4"
+        ]
+      },
+      "status-backlog": {
+        "role": "tertiary",
+        "displayName": "Backlog (status)",
+        "canonical": "#8691a1",
+        "tonalRamp": [
+          "#080b11",
+          "#21272f",
+          "#3e4651",
+          "#5d6775",
+          "#808a98",
+          "#a6afbb",
+          "#cad2dc",
+          "#e9eff8"
+        ]
+      },
+      "status-in-progress": {
+        "role": "tertiary",
+        "displayName": "In Progress (status)",
+        "canonical": "#4f8ef7",
+        "tonalRamp": [
+          "#00052d",
+          "#00215a",
+          "#12408c",
+          "#2861c0",
+          "#4f87e4",
+          "#7eaefe",
+          "#aad2ff",
+          "#cef0ff"
+        ]
+      },
+      "status-completed": {
+        "role": "tertiary",
+        "displayName": "Completed (status)",
+        "canonical": "#22c55e",
+        "tonalRamp": [
+          "#001400",
+          "#003500",
+          "#005907",
+          "#00801f",
+          "#0ca44b",
+          "#64c77b",
+          "#99e7a8",
+          "#c2ffcd"
+        ]
+      },
+      "status-dropped": {
+        "role": "tertiary",
+        "displayName": "Dropped (status)",
+        "canonical": "#f15959",
+        "tonalRamp": [
+          "#270000",
+          "#530004",
+          "#830c19",
+          "#b62830",
+          "#dc5755",
+          "#fa8883",
+          "#ffb3ad",
+          "#ffd7d1"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles only, uppercase."
+      },
+      "entry-title": {
+        "displayName": "Entry Title",
+        "purpose": "The title on an entry's page."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Section, card and dialog titles, sentence case."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything read."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, figure labels and hints."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Numbers in a row of figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "pop",
+        "value": "0 18px 40px #00000080, 0 2px 8px #00000059",
+        "purpose": "Toasts, the open drawer and the selection bar, night theme."
+      },
+      {
+        "name": "pop-day",
+        "value": "0 18px 40px #10161d2e, 0 2px 8px #10161d1a",
+        "purpose": "The same, day theme."
+      },
+      {
+        "name": "dialog-drop",
+        "value": "drop-shadow(0 18px 36px #00000073)",
+        "purpose": "Filter on the dialog wrapper, so the chamfer stays crisp."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Dialogs, sheets and the drawer entering."
+      },
+      {
+        "name": "fast",
+        "value": "0.15s ease",
+        "purpose": "Hover and state changes on buttons, chips and tabs."
+      },
+      {
+        "name": "dialog-in",
+        "value": "0.2s",
+        "purpose": "A dialog rises 10px and fades in; a phone sheet slides up in 0.24s."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "768px"
+      },
+      {
+        "name": "narrow",
+        "value": "520px"
+      },
+      {
+        "name": "entry-stack",
+        "value": "1000px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Log Session</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:0 16px; font:600 15px/1 Barlow, system-ui, sans-serif; color:#f0f4f8; background:transparent; border:1px solid #2a3d52; cursor:pointer; transition:background-color .15s ease, border-color .15s ease; } .ds-btn-primary { color:#fff; background:#6d3fd6; border-color:transparent; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); } .ds-btn-primary:hover { background:#7a4ce0; } .ds-btn-primary:focus-visible { outline:2px solid #fff; outline-offset:-4px; } .ds-btn-primary:active { background:#6237c4; }"
+    },
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Every other action: an outline, Text Bright.",
+      "html": "<button class=\"ds-btn\">Edit Details</button>",
+      "css": ".ds-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:0 16px; font:600 15px/1 Barlow, system-ui, sans-serif; color:#f0f4f8; background:transparent; border:1px solid #2a3d52; cursor:pointer; transition:background-color .15s ease, border-color .15s ease; } .ds-btn:hover { background:rgba(240,244,248,.05); border-color:#7590ab; } .ds-btn:focus-visible { outline:2px solid #c4b5fd; outline-offset:2px; } .ds-btn:active { background:rgba(240,244,248,.08); }"
+    },
+    {
+      "name": "Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "A filter or choice; pressed takes the hobby or status colour.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\">All</button><button class=\"ds-chip\" aria-pressed=\"true\" style=\"--accent:#22c55e\">Completed</button></div>",
+      "css": ".ds-chips { display:flex; gap:6px; flex-wrap:wrap; } .ds-chip { --accent:#a577f2; display:inline-flex; align-items:center; min-height:34px; padding:0 12px; font:500 14px/1 Barlow, system-ui, sans-serif; color:#a9b4c2; background:transparent; border:1px solid #2a3d52; cursor:pointer; } .ds-chip:hover { color:#f0f4f8; border-color:#7590ab; } .ds-chip:focus-visible { outline:2px solid #c4b5fd; outline-offset:2px; } .ds-chip[aria-pressed='true'] { color:var(--accent); background:color-mix(in srgb, var(--accent) 14%, transparent); border-color:var(--accent); font-weight:600; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Barlow, square, outlined to 3:1, violet on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Title</span><input class=\"ds-input\" placeholder=\"Title\"></label>",
+      "css": ".ds-field { display:flex; flex-direction:column; gap:6px; } .ds-label { font:500 13px/1.3 Barlow, system-ui, sans-serif; color:#7590ab; } .ds-input { min-height:40px; padding:0 12px; font:400 15px/1.4 Barlow, system-ui, sans-serif; color:#f0f4f8; background:#080a0e; border:1px solid #46607a; border-radius:0; outline:none; transition:border-color .15s; } .ds-input::placeholder { color:#7590ab; } .ds-input:focus { border-color:#c4b5fd; }"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Views of one page, underlined in the accent.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab\" aria-selected=\"true\">Shelf</button><button class=\"ds-tab\">Timeline</button><button class=\"ds-tab\">Stats</button></div>",
+      "css": ".ds-tabs { display:flex; gap:2px; border-bottom:1px solid #1a2a3a; } .ds-tab { position:relative; min-height:44px; padding:0 14px; font:500 15px Barlow, system-ui, sans-serif; color:#a9b4c2; background:none; border:none; cursor:pointer; } .ds-tab:hover { color:#f0f4f8; } .ds-tab:focus-visible { outline:2px solid #c4b5fd; outline-offset:-2px; } .ds-tab[aria-selected='true'] { color:#f0f4f8; font-weight:600; } .ds-tab[aria-selected='true']::after { content:''; position:absolute; left:10px; right:10px; bottom:-1px; height:2px; background:#a577f2; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A flat plate with a hairline seam.",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">Notes</h2><p class=\"ds-hint\">Friends don’t see your notes.</p></section>",
+      "css": ".ds-card { padding:20px; background:#0d1117; border:1px solid #1a2a3a; } .ds-card-title { margin:0 0 8px; font:600 16px/1.3 Barlow, system-ui, sans-serif; color:#f0f4f8; } .ds-hint { margin:0; font:400 13px/1.5 Barlow, system-ui, sans-serif; color:#7590ab; }"
+    },
+    {
+      "name": "Figures",
+      "kind": "custom",
+      "refersTo": "figure",
+      "description": "A row of numbers sharing hairline seams.",
+      "html": "<dl class=\"ds-figures\"><div><dt>In progress</dt><dd>12</dd></div><div><dt>Completed</dt><dd>140</dd></div><div><dt>Backlog</dt><dd>58</dd></div></dl>",
+      "css": ".ds-figures { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:1px; margin:0; background:#1a2a3a; border:1px solid #1a2a3a; } .ds-figures > div { padding:14px 18px; background:#0d1117; } .ds-figures dt { font:500 13px Barlow, system-ui, sans-serif; color:#7590ab; } .ds-figures dd { margin:4px 0 0; font:400 26px/1.1 'Share Tech Mono', monospace; color:#f0f4f8; }"
+    },
+    {
+      "name": "Cover Tile",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "The signature: a chamfered 2:3 poster frame tinted by its hobby.",
+      "html": "<div class=\"ds-tile\" style=\"--accent:#d97706\"><div class=\"ds-tile-frame\"><span>The Name of the Wind</span><i class=\"ds-tile-bar\"><b style=\"width:34%\"></b></i></div><p class=\"ds-tile-title\">The Name of the Wind</p></div>",
+      "css": ".ds-tile { width:160px; } .ds-tile-frame { position:relative; aspect-ratio:2/3; display:flex; align-items:flex-end; padding:12px; background:linear-gradient(160deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent 72%), #0d1117; border:1px solid color-mix(in srgb, var(--accent) 45%, transparent); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); font:700 15px/1.25 Barlow, system-ui, sans-serif; color:var(--accent); } .ds-tile-bar { position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(8,10,14,.7); } .ds-tile-bar b { display:block; height:100%; background:var(--accent); } .ds-tile-title { margin:8px 0 0; font:600 14px/1.3 Barlow, system-ui, sans-serif; color:#f0f4f8; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Hangar Logbook",
+    "overview": "Hobbylog is the logbook a pilot keeps in the hangar: kept every day, written in quickly, and trusted because it is plain. The mech heritage stays in two places only, the Orbitron wordmark and page titles, and one signature shape, the chamfered corner. Everything you work in is quiet: Barlow text, flat plates, hairline seams, no scanlines, no blueprint grid. The grid survives only on the landing and sign-in pages, where the app introduces itself.\n\nColour carries meaning, not decoration. Each hobby owns one accent and each status owns one colour, so a violet chip always means Video Games and a green dot always means Completed. The brand violet marks the one main action on a screen. The dark theme is the home theme; the light theme is a full sibling with its own values, not a filter over the dark one.\n\nScreens are built to be closed. The phone is for logging in the moment (one tap to Log, notes that save as you type), the laptop for planning. A screen should answer its question and let you leave.",
+    "keyCharacteristics": [
+      "Orbitron for page titles and the wordmark only; Barlow for everything you read or type.",
+      "One signature shape: two corners cut at 45 degrees, each cut drawn as a line.",
+      "Flat plates separated by hairline seams; depth comes only from dialogs and toasts.",
+      "Accent colours always mean a hobby or a status.",
+      "One violet main action per screen."
+    ],
+    "rules": [
+      {
+        "name": "The One Meaning Rule",
+        "body": "An accent colour means one hobby or one status, everywhere. Never use a hobby colour as decoration on a screen about something else.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Rule",
+        "body": "Accent text is never written as a raw hex. It goes through `.ink` (or `ink()` inline), which keeps the accent at full strength on the dark theme and mixes it 60% with black on the light one, so every hobby and status colour clears 4.5:1 on both.",
+        "section": "colors"
+      },
+      {
+        "name": "The Stencil Rule",
+        "body": "Orbitron appears on page titles, the entry title and the wordmark. Nowhere else: not on buttons, labels, section titles or inputs.",
+        "section": "typography"
+      },
+      {
+        "name": "The Case Rule",
+        "body": "Headings and labels are sentence case. Buttons are Title Case (\"Log Session\", \"Keep Editing\").",
+        "section": "typography"
+      },
+      {
+        "name": "The One Shape Rule",
+        "body": "The chamfer is the only decorative shape. No rounded corners, no pills, no side stripes on cards or rows.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** use `.ink` or `ink()` for any text in a hobby or status colour.",
+      "**Do** keep one `.btn-primary` per screen: the one thing that screen is for.",
+      "**Do** build new screens from `ui.css` classes (`.page`, `.page-head`, `.card`, `.chip`, `.tabs`, `.figures`, `.dialog`) before writing inline styles.",
+      "**Do** keep notes one tap away and saving as you type; a review is separate from notes.",
+      "**Do** give both themes real values when adding a colour token."
+    ],
+    "donts": [
+      "**Don't** use Orbitron outside page titles, the entry title and the wordmark.",
+      "**Don't** bring back scanlines, the blueprint grid on working screens, gradients on surfaces, or glows.",
+      "**Don't** round corners or add side stripes; the chamfer is the only shape.",
+      "**Don't** use a hobby colour to decorate a screen that is not about that hobby.",
+      "**Don't** write an accent hex straight into `color:`; it fails contrast on the light theme."
+    ]
+  }
+}
