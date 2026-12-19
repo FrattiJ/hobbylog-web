@@ -79,9 +79,12 @@ export function catalogHours(input: CatalogLength): number | null {
 //                 remaining") and completed ("hours finished") estimates.
 // basis 'spent' — time consumed so far: TV counts episodes watched, books count pages
 //                 read. Games and movies use full length (no minute-level progress).
-export function calcHours(items: Entry[], basis: 'full' | 'spent'): number {
+export function calcHours(items: Entry[], whole: 'full' | 'spent'): number {
   let total = 0
   for (const e of items) {
+    // Something finished was read, watched or played in full, even when an
+    // import left its progress at zero.
+    const basis = whole === 'spent' && e.status === 'completed' ? 'full' : whole
     if (e.hobby_category === 'games') {
       // progress_current holds actual hours played (Steam sync / manual). That's
       // the truth when present; fall back to the time-to-beat estimate for

@@ -6,12 +6,13 @@ import { Clock, Plus } from 'lucide-react'
 import CoverTile from '@/components/CoverTile'
 import GettingStarted from '@/components/GettingStarted'
 import { useQuickActions } from '@/components/QuickActions'
-import { getAllEntries, getSessionLog, ENTRIES_CHANGED_EVENT, type SessionLogRow } from '@/lib/db'
+import { getAllEntries, getSessionLog, loggedMinutesFromLog, ENTRIES_CHANGED_EVENT, type SessionLogRow } from '@/lib/db'
 import { thisMonth } from '@/lib/stats'
 import { latestNotes } from '@/lib/timeline'
 import { getWorkoutLog, FITNESS_CHANGED_EVENT } from '@/lib/fitness/db'
 import { HOBBY_MAP } from '@/lib/hobbies'
-import { calcHours } from '@/lib/hours'
+import { calcHoursWithLogged } from '@/lib/hours'
+import { entryHours } from '@/lib/taste'
 import type { Entry } from '@/types/database'
 
 // How many covers a row of Home shows before pointing at the full list.
@@ -75,9 +76,10 @@ export default function HomePage() {
     { label: 'In progress', value: inProgress.length.toLocaleString(), href: '/search?status=in_progress' },
     { label: 'Completed', value: completed.length.toLocaleString(), href: '/search?status=completed' },
     { label: 'Backlog', value: backlog.length.toLocaleString(), href: '/search?status=backlog' },
-    // Backlog = full remaining length; spent = time actually put in.
-    { label: 'Hours left in backlog', value: oneDecimal(calcHours(backlog, 'full')), href: '/search?status=backlog' },
-    { label: 'Hours spent', value: oneDecimal(calcHours([...inProgress, ...completed], 'spent')), href: '/stats' },
+    // The same estimates as Stats: backlog at full length, and time put in,
+    // counting logged sessions for projects, art and recipes.
+    { label: 'Hours left in backlog', value: oneDecimal(backlog.reduce((t, e) => t + entryHours(e), 0)), href: '/search?status=backlog' },
+    { label: 'Hours spent', value: oneDecimal(calcHoursWithLogged([...inProgress, ...completed], loggedMinutesFromLog(sessions), 'spent')), href: '/stats' },
   ]
 
   return (
