@@ -6,7 +6,7 @@ import { ArrowLeft, Clock, Pencil, RotateCcw } from 'lucide-react'
 import { HOBBY_MAP, BOOK_SUBTYPE_MAP, STATUS_COLORS, statusesFor, statusLabelFor, type HobbyConfig, type BookSubtypeConfig } from '@/lib/hobbies'
 import { readRecipe, recipeMetadata, type RecipeData } from '@/lib/recipe'
 import { updateEntry, patchEntryMetadata, type WebEntry } from '@/lib/entries'
-import { getSessionsByEntry, deleteSession, getPhotosByEntry, getCommunityStats, normalizeBacklogPriorities, type Photo, type CommunityStats } from '@/lib/db'
+import { getSessionsByEntry, deleteSession, getPhotosByEntry, getCommunityStats, normalizeBacklogPriorities, ENTRIES_CHANGED_EVENT, type Photo, type CommunityStats } from '@/lib/db'
 import { computeTVProgress } from '@/lib/search'
 import { formatDay, todayIso, isoDayOf } from '@/lib/format'
 import { pastFinishesOf, sortPast } from '@/lib/finishes'
@@ -14,6 +14,7 @@ import { logsByPosition, positionLabel } from '@/lib/position'
 import { readingPace, readingMinutes, DEFAULT_READ_SEC_PER_PAGE } from '@/lib/hours'
 import { fmtDuration } from '@/lib/windows'
 import { reviewOf } from '@/lib/review'
+import { totalOf, unitOf, datesFor, movesRanks, checklistStanding, planStatus, type FinishFill } from '@/lib/progress'
 import type { HobbyCategory, Session } from '@/types/database'
 import RecipeView from './RecipeView'
 import RecipeFields from './RecipeFields'
@@ -22,9 +23,10 @@ import ProjectChecklist, { type ChecklistItem } from './ProjectChecklist'
 import EntryLists from './EntryLists'
 import { useToast } from './Toast'
 import { useConfirm } from './ConfirmDialog'
+import { useQuickActions } from './QuickActions'
 import { accentVar } from './ui/accent'
 import { useAutosave, SaveIndicator, NumberField, type SaveState } from './entry/fields'
-import { LogPanel, SessionHistory, type LogResult } from './entry/SessionLog'
+import { SessionHistory } from './entry/SessionHistory'
 import EditDetailsDialog from './entry/EditDetailsDialog'
 import { CoverArt, EntryFacts, Community } from './entry/CoverPanel'
 
@@ -43,6 +45,27 @@ function totalLabelFor(entry: WebEntry, hobby: HobbyConfig | undefined, subtype:
   return `Total (${hobby.progressUnit})`
 }
 
+// What the summary edits in place. Each control saves the moment it changes,
+// and all of them follow the stored entry whenever it reloads.
+interface Summary {
+  status: string
+  progress: number
+  rating: number | null
+  season: number | null
+  episode: number | null
+  volume: number | null
+  checklist: ChecklistItem[]
+  coverUrl: string
+  recipe: RecipeData
+  syncedAt: string
+}
+
+const summaryOf = (e: WebEntry): Summary => ({
+  status: e.status, progress: e.progress_current ?? 0, rating: e.rating,
+  season: e.current_season, episode: e.current_episode, volume: numOrNull(e.metadata?.volume_current),
+  checklist: checklistOf(e), coverUrl: e.cover_url ?? '', recipe: readRecipe(e.metadata), syncedAt: e.updated_at,
+})
+
 export default function EntryDetail({ entry, onBack, onChanged }: {
   entry: WebEntry
   onBack: () => void
@@ -52,6 +75,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   const accent = hobby?.accent ?? '#a577f2'
   const { error: toastError, success: toastSuccess } = useToast()
   const confirm = useConfirm()
+  const { openLog } = useQuickActions()
 
   const subtype = entry.hobby_category === 'books' && entry.book_subtype ? BOOK_SUBTYPE_MAP[entry.book_subtype as keyof typeof BOOK_SUBTYPE_MAP] ?? null : null
   const isRecipe = !!hobby?.recipe
@@ -60,31 +84,15 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   const isTV = entry.hobby_category === 'tv'
   const isManga = subtype?.id === 'manga'
   const tmdbId = entry.external_source === 'tmdb' ? entry.external_id : null
-  const progUnit = subtype?.progressUnit ?? hobby?.progressUnit ?? ''
+  const progUnit = unitOf(entry)
   const canRepeat = !isRecipe && !isPercent
 
-  // What the summary edits in place. Each saves the moment it changes, and all
-  // of them follow the stored entry whenever it reloads.
-  const [status, setStatus] = useState(entry.status)
-  const [progress, setProgress] = useState(entry.progress_current ?? 0)
-  const [rating, setRating] = useState<number | null>(entry.rating)
-  const [season, setSeason] = useState<number | null>(entry.current_season)
-  const [episode, setEpisode] = useState<number | null>(entry.current_episode)
-  const [volume, setVolume] = useState<number | null>(numOrNull(entry.metadata?.volume_current))
-  const [checklist, setChecklist] = useState<ChecklistItem[]>(() => checklistOf(entry))
-  const [coverUrl, setCoverUrl] = useState(entry.cover_url ?? '')
-  const [recipe, setRecipe] = useState<RecipeData>(() => readRecipe(entry.metadata))
-  const [syncedAt, setSyncedAt] = useState(entry.updated_at)
-  if (entry.updated_at !== syncedAt) {
-    setSyncedAt(entry.updated_at)
-    setStatus(entry.status); setProgress(entry.progress_current ?? 0); setRating(entry.rating)
-    setSeason(entry.current_season); setEpisode(entry.current_episode); setVolume(numOrNull(entry.metadata?.volume_current))
-    setChecklist(checklistOf(entry)); setCoverUrl(entry.cover_url ?? ''); setRecipe(readRecipe(entry.metadata))
-  }
+  const [shown, setShown] = useState(() => summaryOf(entry))
+  if (shown.syncedAt !== entry.updated_at) setShown(summaryOf(entry))
+  const { status, progress, rating, season, episode, volume, checklist, coverUrl, recipe } = shown
+  const show = (change: Partial<Summary>) => setShown((s) => ({ ...s, ...change }))
   const [saveState, setSaveState] = useState<SaveState>('idle')
-  // A finish date this page filled in, so stepping back off Completed clears it.
-  const finishedHere = useRef(false)
-  const filledByFinish = useRef<{ from: number; to: number } | null>(null)
+  const finishFill = useRef<FinishFill | null>(null)
 
   // Notes and review are typed, so they are this page's own and save as you go.
   const [notes, setNotes] = useState(entry.notes ?? '')
@@ -96,7 +104,6 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   const reviewSave = useAutosave(review, saveReview)
 
   const [recipeDraft, setRecipeDraft] = useState<RecipeData | null>(null)
-  const [logOpen, setLogOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [sessions, setSessions] = useState<Session[]>([])
   const [photos, setPhotos] = useState<Photo[]>([])
@@ -108,17 +115,22 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
     }
   }, [entry.external_source, entry.external_id])
 
+  // Sessions come and go from the Log dialog too, which says so with this event.
   const loadExtras = useCallback(() => {
     getSessionsByEntry(entry.id).then(setSessions).catch(() => {})
     getPhotosByEntry(entry.id).then(setPhotos).catch(() => {})
   }, [entry.id])
-  useEffect(() => { loadExtras() }, [loadExtras])
+  useEffect(() => {
+    loadExtras()
+    window.addEventListener(ENTRIES_CHANGED_EVENT, loadExtras)
+    return () => window.removeEventListener(ENTRIES_CHANGED_EVENT, loadExtras)
+  }, [loadExtras])
 
   // Movies and audiobooks measure both sides in minutes, books in pages, TV in
   // episodes: current and total are always the same unit, so the bar is just
   // their ratio. A missing total leaves the bar off rather than inventing 100.
-  const effectiveTotal = entry.progress_total || (isGame && entry.metadata?.time_to_beat ? Number(entry.metadata.time_to_beat) : null)
-  const pct = isPercent ? Math.min(100, progress) : effectiveTotal ? Math.min(100, Math.round((progress / effectiveTotal) * 100)) : null
+  const total = totalOf(entry)
+  const pct = isPercent ? Math.min(100, progress) : total ? Math.min(100, Math.round((progress / total) * 100)) : null
   const isCompleted = status === 'completed'
   // Print books: how long the rest takes at the reader's pace (Settings).
   const readEstimate = (() => {
@@ -132,106 +144,64 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   const leftOff = status === 'in_progress' ? sessions.find((s) => s.notes && s.notes.trim()) ?? null : null
   const pastCount = pastFinishesOf(entry).length
 
-  async function persist(patch: Partial<WebEntry>, revert: () => void, failure: string, after?: () => Promise<void>) {
+  // Every control on the summary saves the same way: show the change at once,
+  // write it, and put the old values back if the write fails.
+  async function persist(change: Partial<Summary>, save: () => Promise<unknown>, failure: string): Promise<boolean> {
+    const before = Object.fromEntries(Object.keys(change).map((k) => [k, shown[k as keyof Summary]])) as Partial<Summary>
+    show(change)
     setSaveState('saving')
     try {
-      await updateEntry(entry.id, patch)
-      if (after) await after()
+      await save()
       setSaveState('saved')
       onChanged()
+      return true
     } catch {
-      revert()
+      show(before)
       setSaveState('error')
       toastError(failure)
+      return false
     }
   }
 
   async function changeStatus(next: string) {
     if (next === status) return
-    const before = { status, progress }
-    const today = todayIso()
-    const patch: Partial<WebEntry> = { status: next }
-    // A blank start or finish date fills in with today when the status implies it.
-    if (next === 'in_progress' && !entry.date_started) patch.date_started = today
-    if (next === 'completed' && !entry.date_completed) { patch.date_completed = today; finishedHere.current = true }
-    else if (status === 'completed' && finishedHere.current) { patch.date_completed = null; finishedHere.current = false }
-    // Stepping off Completed puts back the progress that finishing filled in, unless it changed since.
-    const fill = filledByFinish.current
-    filledByFinish.current = null
-    const base = status === 'completed' && fill && fill.to === progress ? fill.from : progress
-    let nextProgress = base
-    if (isPercent) {
-      // The checklist sets the percentage when there is one; otherwise the status does.
-      const done = checklist.filter((i) => i.done).length
-      nextProgress = checklist.length ? Math.round((done / checklist.length) * 100) : next === 'completed' ? 100 : next === 'backlog' ? 0 : base
-      patch.progress_total = 100
-    } else if (next === 'completed' && !isGame && entry.progress_total != null && base < entry.progress_total) {
-      // Finishing fills the bar, but never for games: their hours are what you played.
-      nextProgress = entry.progress_total
-    }
-    // A recipe marked Made has been made at least once, logged or not.
-    if (isRecipe && next === 'completed' && nextProgress < 1) nextProgress = 1
-    if (next === 'completed' && nextProgress !== progress) filledByFinish.current = { from: progress, to: nextProgress }
-    if (nextProgress !== progress) patch.progress_current = nextProgress
-    setStatus(next); setProgress(nextProgress)
-    // Ranks only move when something joins or leaves the backlog.
-    const ranksMove = before.status === 'backlog' || next === 'backlog'
-    await persist(patch, () => { setStatus(before.status); setProgress(before.progress); filledByFinish.current = fill }, 'Could not change the status. Try again.',
-      ranksMove ? () => normalizeBacklogPriorities(entry.hobby_category as HobbyCategory) : undefined)
+    const fill = finishFill.current
+    const plan = planStatus(entry, { status, progress, checklist }, next, fill)
+    finishFill.current = plan.fill
+    const saved = await persist({ status: next, progress: plan.progress }, async () => {
+      await updateEntry(entry.id, plan.patch)
+      if (movesRanks(status, next)) await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory)
+    }, 'Could not change the status. Try again.')
+    if (!saved) finishFill.current = fill
   }
 
-  async function changeProgress(v: number | null) {
-    const before = progress
-    setProgress(v ?? 0)
-    await persist({ progress_current: v ?? 0 }, () => setProgress(before), 'Could not save your progress. Try again.')
-  }
+  const changeProgress = (v: number | null) =>
+    persist({ progress: v ?? 0 }, () => updateEntry(entry.id, { progress_current: v ?? 0 }), 'Could not save your progress. Try again.')
+
+  const changeRating = (v: number | null) =>
+    persist({ rating: v }, () => updateEntry(entry.id, { rating: v }), 'Could not save your rating. Try again.')
+
+  const changeVolume = (v: number | null) =>
+    persist({ volume: v }, () => patchEntryMetadata(entry.id, { volume_current: v }), 'Could not save the volume. Try again.')
 
   // With a TMDB id, a season and episode work out how many episodes are watched.
   async function changeEpisode(nextSeason: number | null, nextEpisode: number | null) {
-    const before = { season, episode, progress }
-    setSeason(nextSeason); setEpisode(nextEpisode)
+    show({ season: nextSeason, episode: nextEpisode })
     const watched = tmdbId && nextSeason && nextEpisode ? await computeTVProgress(tmdbId, nextSeason, nextEpisode) : null
-    if (watched != null) setProgress(watched)
-    await persist({ current_season: nextSeason, current_episode: nextEpisode, ...(watched != null ? { progress_current: watched } : {}) },
-      () => { setSeason(before.season); setEpisode(before.episode); setProgress(before.progress) }, 'Could not save where you are. Try again.')
+    const counted = watched != null ? { progress_current: watched } : {}
+    await persist({ season: nextSeason, episode: nextEpisode, ...(watched != null ? { progress: watched } : {}) },
+      () => updateEntry(entry.id, { current_season: nextSeason, current_episode: nextEpisode, ...counted }), 'Could not save where you are. Try again.')
   }
 
-  async function changeVolume(v: number | null) {
-    const before = volume
-    setVolume(v)
-    setSaveState('saving')
-    try { await patchEntryMetadata(entry.id, { volume_current: v }); setSaveState('saved'); onChanged() }
-    catch { setVolume(before); setSaveState('error'); toastError('Could not save the volume. Try again.') }
-  }
-
-  async function changeRating(v: number | null) {
-    const before = rating
-    setRating(v)
-    await persist({ rating: v }, () => setRating(before), 'Could not save your rating. Try again.')
-  }
-
-  // Checklist changes drive the project's % and status, and save immediately.
+  // Ticking the checklist moves the project's percentage and status, and saves at once.
   async function persistChecklist(items: ChecklistItem[]) {
-    setChecklist(items)
-    const total = items.length, done = items.filter((i) => i.done).length
-    const nextPct = total ? Math.round((done / total) * 100) : (status === 'completed' ? 100 : 0)
-    const nextStatus = total > 0 ? (done === total ? 'completed' : done > 0 ? 'in_progress' : 'backlog') : status
-    setStatus(nextStatus); setProgress(nextPct)
-    const today = todayIso()
-    setSaveState('saving')
-    try {
-      await patchEntryMetadata(entry.id, { checklist: items }, {
-        progress_current: nextPct, progress_total: 100, status: nextStatus,
-        date_completed: nextStatus === 'completed' && !entry.date_completed ? today : entry.date_completed,
-        date_started: nextStatus === 'in_progress' && !entry.date_started ? today : entry.date_started,
-      })
-      if (nextStatus !== entry.status) await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory)
-      setSaveState('saved')
-      onChanged()
-    } catch {
-      setSaveState('error')
-      toastError('Could not save your checklist change. Try again.')
-    }
+    const standing = checklistStanding(items)
+    const nextStatus = standing?.status ?? status
+    const nextPct = standing?.pct ?? (status === 'completed' ? 100 : 0)
+    await persist({ checklist: items, status: nextStatus, progress: nextPct }, async () => {
+      await patchEntryMetadata(entry.id, { checklist: items }, { progress_current: nextPct, progress_total: 100, status: nextStatus, ...datesFor(nextStatus, entry) })
+      if (movesRanks(status, nextStatus)) await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory)
+    }, 'Could not save your checklist change. Try again.')
   }
 
   // Going through it again from the start: the finish on record is kept, and
@@ -249,20 +219,11 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
     } catch { toastError('Could not start it again. Try again.') }
   }
 
-  // The one-tap path off the wishlist: you have it now, so it joins the backlog
-  // at the bottom of the ranking.
-  async function moveToBacklog() {
-    const before = status
-    setStatus('backlog')
-    await persist({ status: 'backlog' }, () => setStatus(before), 'Could not move it to your backlog. Try again.',
-      () => normalizeBacklogPriorities(entry.hobby_category as HobbyCategory))
-  }
-
   async function saveRecipe() {
     if (!recipeDraft) return
     try {
       await patchEntryMetadata(entry.id, recipeMetadata(recipeDraft))
-      setRecipe(recipeDraft); setRecipeDraft(null); onChanged()
+      show({ recipe: recipeDraft }); setRecipeDraft(null); onChanged()
     } catch {
       toastError('Could not save the recipe. Try again.')
     }
@@ -277,16 +238,8 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
       confirmLabel: 'Delete Session',
       danger: true,
     }))) return
-    try { await deleteSession(s.id); loadExtras() }
+    try { await deleteSession(s.id) }
     catch { toastError('Could not delete that session. Try again.') }
-  }
-
-  function logged(result: LogResult) {
-    if (result.progress != null) setProgress(result.progress)
-    if (result.status) setStatus(result.status)
-    setLogOpen(false)
-    loadExtras()
-    onChanged()
   }
 
   const kind = (subtype?.label ?? hobby?.label) || 'Entry'
@@ -323,7 +276,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
           <NumberField id="ed-season" label="Season" min={1} width={68} placeholder="1" value={season} onCommit={(v) => changeEpisode(v, episode)} />
           <label className="muted small" htmlFor="ed-episode">Episode</label>
           <NumberField id="ed-episode" label="Episode" min={1} width={68} placeholder="1" value={episode} onCommit={(v) => changeEpisode(season, v)} />
-          <span className="muted small">{progress}{effectiveTotal ? ` of ${effectiveTotal}` : ''} episodes</span>
+          <span className="muted small">{progress}{total ? ` of ${total}` : ''} episodes</span>
           {bar}
         </>
       )
@@ -332,7 +285,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
     return (
       <>
         <NumberField id="ed-progress" label={label} step={isGame ? 0.5 : 1} value={progress} onCommit={changeProgress} />
-        <span className="muted small">{effectiveTotal ? `of ${effectiveTotal} ${progUnit}` : progUnit}</span>
+        <span className="muted small">{total ? `of ${total} ${progUnit}` : progUnit}</span>
         {bar}
         {isManga && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexBasis: '100%' }}>
@@ -355,7 +308,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
 
       <div className="entry-layout">
         <aside className="entry-side" aria-label="Cover and details">
-          <CoverArt entry={entry} coverUrl={coverUrl} onCoverChanged={(url) => { setCoverUrl(url); onChanged() }} />
+          <CoverArt entry={entry} coverUrl={coverUrl} onCoverChanged={(url) => { show({ coverUrl: url }); onChanged() }} />
           <EntryFacts entry={entry} />
           <Community stats={community} hobby={hobby} rating={rating} />
         </aside>
@@ -423,7 +376,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
               </div>
             )}
             <div className="entry-actions">
-              <button type="button" className="btn btn-primary" onClick={() => setLogOpen((v) => !v)} aria-expanded={logOpen}>
+              <button type="button" className="btn btn-primary" onClick={() => openLog(entry.id)} aria-haspopup="dialog">
                 <Clock size={16} aria-hidden="true" /> {isRecipe ? 'Log a Cook' : 'Log Session'}
               </button>
               <button type="button" className="btn" onClick={() => setEditOpen(true)}>
@@ -437,18 +390,13 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
             </div>
           </section>
 
-          {logOpen && (
-            <LogPanel entry={entry} progUnit={progUnit} progressCurrent={progress} effectiveTotal={effectiveTotal} status={status}
-              isRecipe={isRecipe} onClose={() => setLogOpen(false)} onLogged={logged} />
-          )}
-
           {status === 'wishlist' && (
             <section className="card" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                 <h2 className="card-title">On your wishlist</h2>
                 <p className="hint" style={{ marginTop: 2 }}>Wishlist items stay out of your backlog ranking and What Next until you have them.</p>
               </div>
-              <button type="button" className="btn" onClick={moveToBacklog}>I Have It: Move to Backlog</button>
+              <button type="button" className="btn" onClick={() => changeStatus('backlog')}>I Have It: Move to Backlog</button>
             </section>
           )}
 

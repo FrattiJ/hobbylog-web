@@ -1,33 +1,42 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { getAllEntries, getEntryById, insertSession, updateEntry, normalizeBacklogPriorities } from '@/lib/db'
+import { getAllEntries, getEntryById } from '@/lib/db'
 import { HOBBY_MAP } from '@/lib/hobbies'
 import type { Entry } from '@/types/database'
-import { todayIso } from '@/lib/format'
-import { logsByPosition, positionLabel, readBetween } from '@/lib/position'
+import { positionLabel } from '@/lib/position'
+import { unitOf } from '@/lib/progress'
+import { EMPTY_LOG, logKindOf, planLog, saveLog, type LogForm, type LogKind } from '@/lib/logSession'
 import Dialog from './ui/Dialog'
 import { accentVar } from './ui/accent'
 import { useToast } from './Toast'
 
-export default function QuickLogModal({ entryId, onClose, onLogged }: {
+function hintFor(kind: LogKind, entry: Entry): string {
+  if (kind === 'cook') return 'Each log counts as one more time you made it. Time and notes are optional.'
+  if (kind === 'checklist') return 'Logs the time. The checklist on the entry moves how far along it is.'
+  if (kind === 'hours') return 'The time is added to your hours played.'
+  if (kind === 'position') return `How long you spent, and the ${positionLabel(entry).toLowerCase()} you got to.`
+  return 'How long you spent, and how much you got through.'
+}
+
+// The one Log dialog: from Home, the sidebar, the phone's Log button and an
+// entry's own page. Opened without an entry, it starts on a search.
+export default function QuickLogModal({ entryId, onClose }: {
   /** Open straight onto this entry instead of the search. */
   entryId?: string
   onClose: () => void
-  onLogged?: () => void
 }) {
   const { success: toastSuccess, error: toastError } = useToast()
   const [entries, setEntries] = useState<Entry[]>([])
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Entry | null>(null)
-  const [hours, setHours] = useState('')
-  const [minutes, setMinutes] = useState('')
-  const [progress, setProgress] = useState('')
-  const [notes, setNotes] = useState('')
-  // Books: where you got to, and (blank = current position) where you started.
-  const [from, setFrom] = useState('')
+  const [form, setForm] = useState<LogForm>(EMPTY_LOG)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const field = (key: keyof LogForm) => ({
+    value: form[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [key]: e.target.value })),
+  })
 
   useEffect(() => {
     if (entryId) { getEntryById(entryId).then((e) => { if (e) setSelected(e) }); return }
@@ -38,44 +47,18 @@ export default function QuickLogModal({ entryId, onClose, onLogged }: {
     ? entries.filter((e) => e.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8)
     : []
 
+  const kind = selected ? logKindOf(selected) : null
+  const isCook = kind === 'cook'
+
   async function log() {
     if (!selected) return
-    const dur = (parseInt(hours) || 0) * 60 + (parseInt(minutes) || 0)
-    let prog = progress ? parseFloat(progress) : null
-    const byPosition = logsByPosition(selected)
-    let reached: number | null = null
-    if (byPosition && prog != null) {
-      const r = readBetween(from !== '' ? parseFloat(from) : (selected.progress_current || 0), prog)
-      if (!r.ok) { setError(r.error); return }
-      prog = r.read; reached = r.reached
-    }
-    if (!dur && prog == null) { setError('Add the time you spent or how far you got.'); return }
+    const plan = planLog(selected, form)
+    if ('error' in plan) { setError(plan.error); return }
     setError(null)
     setBusy(true)
-    const date = todayIso()
     try {
-      await insertSession({ entry_id: selected.id, date, duration_minutes: dur || null, progress_logged: prog, notes: notes.trim() || null })
-      const update: Record<string, unknown> = {}
-      // A session on something still waiting (backlog or wishlist) means it has started.
-      const waiting = selected.status === 'backlog' || selected.status === 'wishlist'
-      if (waiting) { update.status = 'in_progress'; update.date_started = date }
-      let inc = prog
-      // Where the session's length IS the progress, don't ask for the same
-      // number twice: games count hours, movies and audiobooks count minutes.
-      const isAudiobook = selected.hobby_category === 'books' && selected.book_subtype === 'audiobook'
-      if (selected.hobby_category === 'games' && prog == null && dur) inc = Math.round((dur / 60) * 10) / 10
-      else if ((selected.hobby_category === 'movies' || isAudiobook) && prog == null && dur) inc = dur
-      if (inc && inc > 0) {
-        const total = selected.progress_total || (selected.hobby_category === 'games' && selected.metadata?.time_to_beat ? Number(selected.metadata.time_to_beat) : null) || Number.MAX_SAFE_INTEGER
-        update.progress_current = reached != null
-          ? Math.min(reached, total)
-          : Math.round(Math.min((selected.progress_current || 0) + inc, total) * 10) / 10
-      }
-      if (Object.keys(update).length) await updateEntry(selected.id, update)
-      // Logging moves a backlog item to In Progress — close the rank gap it leaves.
-      if (selected.status === 'backlog') await normalizeBacklogPriorities(selected.hobby_category)
-      toastSuccess(`Logged a session on ${selected.title}`)
-      onLogged?.()
+      await saveLog(selected, plan)
+      toastSuccess(isCook ? `Logged another cook of ${selected.title}` : `Logged a session on ${selected.title}`)
       onClose()
     } catch {
       toastError('Could not log that session. Try again.')
@@ -84,14 +67,13 @@ export default function QuickLogModal({ entryId, onClose, onLogged }: {
   }
 
   const hobby = selected ? HOBBY_MAP[selected.hobby_category] : null
-  const unit = hobby?.progressUnit ?? 'progress'
 
   return (
-    <Dialog title="Log a session" onClose={onClose} width={460}
+    <Dialog title={isCook ? 'Log a cook' : 'Log a session'} onClose={onClose} width={460}
       footer={selected ? (
         <>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn btn-primary" onClick={log} disabled={busy}>{busy ? 'Logging…' : 'Log Session'}</button>
+          <button type="button" className="btn btn-primary" onClick={log} disabled={busy}>{busy ? 'Logging…' : isCook ? 'I Made This' : 'Log Session'}</button>
         </>
       ) : undefined}>
       {!selected ? (
@@ -135,36 +117,39 @@ export default function QuickLogModal({ entryId, onClose, onLogged }: {
             {!entryId && <button type="button" className="link-btn" onClick={() => setSelected(null)}>Change</button>}
           </div>
 
+          {kind && <p className="hint">{hintFor(kind, selected)}</p>}
+
           <div className="field-row">
             <div className="field">
               <label className="label" htmlFor="log-h">Hours</label>
-              <input id="log-h" className="input input-num" type="number" inputMode="numeric" min={0} value={hours} onChange={(e) => setHours(e.target.value)} placeholder="0" autoFocus />
+              <input id="log-h" className="input input-num" type="number" inputMode="numeric" min={0} placeholder="0" autoFocus {...field('hours')} />
             </div>
             <div className="field">
               <label className="label" htmlFor="log-m">Minutes</label>
-              <input id="log-m" className="input input-num" type="number" inputMode="numeric" min={0} value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="0" />
+              <input id="log-m" className="input input-num" type="number" inputMode="numeric" min={0} max={59} placeholder="0" {...field('minutes')} />
             </div>
-            {logsByPosition(selected) ? (<>
+            {kind === 'position' && (<>
               <div className="field">
                 <label className="label" htmlFor="log-from">From {positionLabel(selected).toLowerCase()}</label>
-                <input id="log-from" className="input input-num" type="number" inputMode="numeric" min={0} value={from} onChange={(e) => setFrom(e.target.value)} placeholder={String(selected.progress_current || 0)} />
+                <input id="log-from" className="input input-num" type="number" inputMode="numeric" min={0} placeholder={String(selected.progress_current || 0)} {...field('from')} />
               </div>
               <div className="field">
                 <label className="label" htmlFor="log-to">Got to</label>
-                <input id="log-to" className="input input-num" type="number" inputMode="numeric" min={0} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder={positionLabel(selected)} />
+                <input id="log-to" className="input input-num" type="number" inputMode="numeric" min={0} placeholder={positionLabel(selected)} {...field('amount')} />
               </div>
-            </>) : selected.hobby_category !== 'games' && (
+            </>)}
+            {(kind === 'amount' || kind === 'minutes') && (
               <div className="field">
-                <label className="label" htmlFor="log-prog">Progress (+{unit})</label>
-                <input id="log-prog" className="input input-num" type="number" inputMode="decimal" min={0} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="0" />
+                <label className="label" htmlFor="log-prog">Progress (+{unitOf(selected)})</label>
+                <input id="log-prog" className="input input-num" type="number" inputMode="decimal" min={0} placeholder="0" {...field('amount')} />
               </div>
             )}
           </div>
 
           <div className="field">
             <label className="label" htmlFor="log-note">Note (optional)</label>
-            <input id="log-note" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Where you stopped, what happened" />
-            <p className="hint">Your latest note shows as where you left off.</p>
+            <input id="log-note" className="input" placeholder={isCook ? 'How did it turn out?' : 'Where you stopped, what happened'} {...field('notes')} />
+            {!isCook && <p className="hint">Your latest note shows as where you left off.</p>}
           </div>
           {error && <p role="alert" style={{ margin: 0, fontSize: 14, color: 'var(--danger)' }}>{error}</p>}
         </div>

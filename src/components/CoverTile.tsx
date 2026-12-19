@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { Star, Check } from 'lucide-react'
 import { accentVar } from './ui/accent'
 import type { Entry } from '@/types/database'
-import { HOBBY_MAP, BOOK_SUBTYPE_MAP, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
+import { HOBBY_MAP, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
+import { totalOf, unitOf } from '@/lib/progress'
 import { readRecipe, formatCookTime } from '@/lib/recipe'
 import { formatDayShort, formatDay } from '@/lib/format'
 import { ordinal, type Finish } from '@/lib/finishes'
@@ -28,11 +29,8 @@ function metaLine(entry: Entry, context: 'library' | 'shelf', showStatus: boolea
   // shows once the tab has already said these are all finished.
   if (entry.status === 'completed') return !showStatus && entry.date_completed ? `Finished ${formatDay(entry.date_completed)}` : ''
   if (entry.status === 'in_progress') {
-    const unit = entry.hobby_category === 'books' && entry.book_subtype
-      ? BOOK_SUBTYPE_MAP[entry.book_subtype]?.progressUnit ?? hobby?.progressUnit
-      : hobby?.progressUnit
-    const total = entry.progress_total
-      || (entry.hobby_category === 'games' && entry.metadata?.time_to_beat ? Number(entry.metadata.time_to_beat) : null)
+    const unit = unitOf(entry)
+    const total = totalOf(entry)
     if (hobby?.percentBased) return `${entry.progress_current}%`
     return total ? `${entry.progress_current} of ${total} ${unit}` : `${entry.progress_current} ${unit}`
   }
@@ -60,8 +58,7 @@ export default function CoverTile({ entry, context = 'library', showStatus = tru
 }) {
   const hobby = HOBBY_MAP[entry.hobby_category]
   const accent = hobby?.accent ?? '#a577f2'
-  const total = entry.progress_total
-    || (entry.hobby_category === 'games' && entry.metadata?.time_to_beat ? Number(entry.metadata.time_to_beat) : null)
+  const total = totalOf(entry)
   const pct = total && !hobby?.recipe ? Math.min(100, Math.round((entry.progress_current / total) * 100)) : null
   const meta = metaLine(entry, context, showStatus, finish)
   const statusColor = STATUS_COLORS[entry.status]

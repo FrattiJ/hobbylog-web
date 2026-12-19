@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Search, SlidersHorizontal } from 'lucide-react'
+import { Search } from 'lucide-react'
 import EntryCard from '@/components/EntryCard'
 import type { Entry, HobbyCategory, EntryStatus } from '@/types/database'
 import { STATUS_LABELS, STATUS_COLORS } from '@/lib/hobbies'
@@ -12,7 +12,7 @@ import { HOBBIES } from '@/lib/hobbies'
 import { useProgressive } from '@/lib/useProgressive'
 import ListFooter from '@/components/ListFooter'
 import { accentVar } from '@/components/ui/accent'
-import Dialog from '@/components/ui/Dialog'
+import { FiltersButton, FiltersSheet } from '@/components/ui/Filters'
 
 const STATUS_OPTIONS: (EntryStatus | 'all')[] = ['all', 'wishlist', 'backlog', 'in_progress', 'completed', 'dropped']
 
@@ -114,9 +114,7 @@ export default function SearchPage() {
           <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your titles"
             autoFocus aria-label="Search titles" autoComplete="off" style={{ paddingLeft: 42, minHeight: 48, fontSize: 16 }} />
         </div>
-        <button type="button" className="btn filters-btn" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog" style={{ minHeight: 48 }}>
-          <SlidersHorizontal size={16} aria-hidden="true" /> Filters{activeFilters > 0 && <span className="count num">{activeFilters}</span>}
-        </button>
+        <FiltersButton active={activeFilters} onOpen={() => setFiltersOpen(true)} style={{ minHeight: 48 }} />
       </div>
 
       <section className="card filters-wide" aria-label="Filters" style={{ marginBottom: 20, padding: 16 }}>
@@ -124,16 +122,7 @@ export default function SearchPage() {
       </section>
 
       {filtersOpen && (
-        <Dialog title="Sort and filter" onClose={() => setFiltersOpen(false)} width={420}
-          footer={(
-            <>
-              {activeFilters > 0 && <button type="button" className="btn btn-ghost" onClick={clearFilters}>Clear Filters</button>}
-              <span className="spacer" />
-              <button type="button" className="btn btn-primary" onClick={() => setFiltersOpen(false)}>Show {filtered.length} {filtered.length === 1 ? 'Entry' : 'Entries'}</button>
-            </>
-          )}>
-          <div className="lib-sheet">{filters}</div>
-        </Dialog>
+        <FiltersSheet active={activeFilters} results={filtered.length} onClear={clearFilters} onClose={() => setFiltersOpen(false)}>{filters}</FiltersSheet>
       )}
 
       <p className="muted" role="status" style={{ fontSize: 14, margin: '0 0 14px' }}>

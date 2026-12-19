@@ -6,6 +6,7 @@ import type { Entry } from '@/types/database'
 import { HOBBY_MAP, BOOK_SUBTYPE_MAP, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
 import { readRecipe, formatCookTime, DIFFICULTIES, MEAL_TAG_LABEL } from '@/lib/recipe'
 import { accentVar } from './ui/accent'
+import { totalOf } from '@/lib/progress'
 
 const RANK = '#d97706'
 
@@ -28,8 +29,7 @@ export default function EntryCard({ entry, showType = true, selectable = false, 
   const recipeDifficulty = recipe ? DIFFICULTIES.find((d) => d.id === recipe.difficulty) : undefined
   const recipeTime = recipe ? formatCookTime(recipe.cook_minutes) : null
 
-  const total = entry.progress_total
-    || (entry.hobby_category === 'games' && entry.metadata?.time_to_beat ? Number(entry.metadata.time_to_beat) : null)
+  const total = totalOf(entry)
   const progress = total ? Math.min(100, Math.round((entry.progress_current / total) * 100)) : null
 
   const body = (

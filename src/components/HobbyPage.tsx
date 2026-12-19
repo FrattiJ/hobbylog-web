@@ -1,14 +1,14 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, ArrowUp, ArrowDown, ListOrdered, GripVertical, ChevronUp, ChevronDown, CheckSquare, Trash2, X, LayoutGrid, List, SlidersHorizontal } from 'lucide-react'
+import { Plus, ArrowUp, ArrowDown, ListOrdered, GripVertical, ChevronUp, ChevronDown, CheckSquare, Trash2, X, LayoutGrid, List } from 'lucide-react'
 import EntryCard from './EntryCard'
 import CoverTile from './CoverTile'
 import ShelfWall from './ShelfWall'
 import AddEntryModal from './AddEntryModal'
 import SteamSync from './SteamSync'
 import { useToast } from './Toast'
-import Dialog from './ui/Dialog'
+import { FiltersButton, FiltersSheet } from './ui/Filters'
 import { accentVar } from './ui/accent'
 import type { Entry, HobbyCategory, EntryStatus, BookSubtype } from '@/types/database'
 import { HOBBY_MAP, BOOK_SUBTYPES, STATUS_COLORS, statusesFor, statusLabelFor } from '@/lib/hobbies'
@@ -430,27 +430,16 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
           <span style={{ flex: 1 }} />
           {modeButtons}
         </div>
-        <button type="button" className="btn filters-btn" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
-          <SlidersHorizontal size={16} aria-hidden="true" /> Filters{activeFilters > 0 && <span className="count num">{activeFilters}</span>}
-        </button>
+        <FiltersButton active={activeFilters} onOpen={() => setFiltersOpen(true)} />
       </div>
 
       {filtersOpen && (
-        <Dialog title="Sort and filter" onClose={() => setFiltersOpen(false)} width={420}
-          footer={(
-            <>
-              {activeFilters > 0 && <button type="button" className="btn btn-ghost" onClick={() => { setLengthFilter('all'); setGenreFilter('all') }}>Clear Filters</button>}
-              <span className="spacer" />
-              <button type="button" className="btn btn-primary" onClick={() => setFiltersOpen(false)}>Show {display.length} {display.length === 1 ? 'Entry' : 'Entries'}</button>
-            </>
-          )}>
-          <div className="lib-sheet">
-            <div className="field"><span className="label">Sort</span><div style={{ display: 'flex', gap: 8 }}>{sortControls}</div></div>
-            {hasNarrow && <div className="field"><span className="label">Narrow down</span><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{narrowControls}</div></div>}
-            {viewToggle && <div className="field"><span className="label">Show as</span>{viewToggle}</div>}
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} onClick={() => setFiltersOpen(false)}>{modeButtons}</div>
-          </div>
-        </Dialog>
+        <FiltersSheet active={activeFilters} results={display.length} onClear={() => { setLengthFilter('all'); setGenreFilter('all') }} onClose={() => setFiltersOpen(false)}>
+          <div className="field"><span className="label">Sort</span><div style={{ display: 'flex', gap: 8 }}>{sortControls}</div></div>
+          {hasNarrow && <div className="field"><span className="label">Narrow down</span><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{narrowControls}</div></div>}
+          {viewToggle && <div className="field"><span className="label">Show as</span>{viewToggle}</div>}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} onClick={() => setFiltersOpen(false)}>{modeButtons}</div>
+        </FiltersSheet>
       )}
 
       {/* Rank mode: the ordered backlog with reorder controls */}

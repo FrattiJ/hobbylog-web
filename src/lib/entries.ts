@@ -83,17 +83,28 @@ export async function updateEntry(id: string, patch: Partial<WebEntry>, opts: { 
   if (error) throw error
 }
 
+// Metadata merges on one entry run one at a time, so two that overlap (a review
+// saving while a checklist item is ticked) cannot both read the old copy and
+// each drop the other's key.
+const metadataQueue = new Map<string, Promise<unknown>>()
+
 /**
  * Merge keys into an entry's metadata. The stored copy is read first, so a page
  * holding an older copy (one that predates a review or checklist saved since)
  * never writes over another key. `extra` goes in the same update.
  */
-export async function patchEntryMetadata(id: string, patch: Record<string, unknown>, extra: Partial<WebEntry> = {}): Promise<Record<string, unknown>> {
-  const { data, error } = await supabase.from('web_entries').select('metadata').eq('id', id).single()
-  if (error) throw error
-  const metadata = { ...((data?.metadata as Record<string, unknown> | null) ?? {}), ...patch }
-  await updateEntry(id, { ...extra, metadata })
-  return metadata
+export function patchEntryMetadata(id: string, patch: Record<string, unknown>, extra: Partial<WebEntry> = {}): Promise<Record<string, unknown>> {
+  const run = (metadataQueue.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const { data, error } = await supabase.from('web_entries').select('metadata').eq('id', id).single()
+    if (error) throw error
+    const metadata = { ...((data?.metadata as Record<string, unknown> | null) ?? {}), ...patch }
+    await updateEntry(id, { ...extra, metadata })
+    return metadata
+  })
+  metadataQueue.set(id, run)
+  const settle = () => { if (metadataQueue.get(id) === run) metadataQueue.delete(id) }
+  run.then(settle, settle)
+  return run
 }
 
 // Re-fetch cover + metadata for an entry by looking its title up in the catalog.

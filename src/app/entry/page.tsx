@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState, useCallback } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import EntryDetail from '@/components/EntryDetail'
-import { getEntryById } from '@/lib/db'
+import { getEntryById, ENTRIES_CHANGED_EVENT } from '@/lib/db'
 import type { WebEntry } from '@/lib/entries'
 
 function EntryInner() {
@@ -17,7 +17,12 @@ function EntryInner() {
     getEntryById(id).then((e) => setEntry(e as unknown as WebEntry)).finally(() => setLoading(false))
   }, [id])
 
-  useEffect(() => { load() }, [load])
+  // A session logged from the Log dialog changes the entry from outside this page.
+  useEffect(() => {
+    load()
+    window.addEventListener(ENTRIES_CHANGED_EVENT, load)
+    return () => window.removeEventListener(ENTRIES_CHANGED_EVENT, load)
+  }, [load])
 
   if (loading) return <div className="page muted" aria-busy="true">Loading…</div>
   if (!entry) return (
