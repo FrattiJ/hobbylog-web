@@ -246,12 +246,6 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
 
   const kind = (subtype?.label ?? hobby?.label) || 'Entry'
   const year = numOrNull(entry.metadata?.release_year) ?? numOrNull(entry.metadata?.year)
-  const notesHint = isRecipe
-    ? 'Friends see these as your notes for next time.'
-    : isCompleted && !review.trim()
-      ? 'Friends see your notes as your review until you write one below.'
-      : 'Friends don’t see your notes.'
-
   function progressControl() {
     if (isRecipe) {
       return <span style={{ fontSize: 15, color: 'var(--text-hi)' }}>{progress > 0 ? `Made ${progress}x` : 'Not made yet'}</span>
@@ -419,7 +413,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
             <textarea className="textarea" aria-labelledby="notes-title" aria-describedby="notes-hint" rows={4} spellCheck autoCapitalize="sentences"
               value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={notesSave.flush}
               placeholder={isRecipe ? 'Less salt, longer rest, double the sauce' : 'Jot anything down. It saves as you type.'} />
-            <p id="notes-hint" className="hint" style={{ marginTop: 8 }}>{notesHint}</p>
+            <p id="notes-hint" className="hint" style={{ marginTop: 8 }}>Only you can see your notes.</p>
           </section>
 
           {isCompleted && !isRecipe && (

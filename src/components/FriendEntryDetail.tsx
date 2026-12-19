@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { sharedReviewOf } from '@/lib/review'
+import { reviewOf } from '@/lib/review'
 import { ArrowLeft, Star, Plus, Check, X } from 'lucide-react'
 import { getPhotosByEntry, type Photo } from '@/lib/db'
 import { HOBBY_MAP, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
@@ -64,7 +64,7 @@ export default function FriendEntryDetail({ entry, username, iHave, myRating, on
     )
   }
 
-  const writing = hobby?.recipe ? entry.notes?.trim() : sharedReviewOf(entry)
+  const review = reviewOf(entry)
 
   return (
     <div style={accentVar(accent)}>
@@ -148,12 +148,11 @@ export default function FriendEntryDetail({ entry, username, iHave, myRating, on
             </section>
           ) : null)}
 
-          {/* Their review, or a recipe's notes for next time. Running notes
-              on anything else stay with their owner. */}
-          {writing && (
+          {/* Their review. Notes stay with their owner. */}
+          {review && (
             <section className="card" aria-labelledby="fe-review">
-              <h2 id="fe-review" className="card-title" style={{ marginBottom: 8 }}>{hobby?.recipe ? 'Notes for next time' : `${username}'s review`}</h2>
-              <p style={{ margin: 0, fontSize: 15, color: 'var(--text-mid)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{writing}</p>
+              <h2 id="fe-review" className="card-title" style={{ marginBottom: 8 }}>{username}&apos;s review</h2>
+              <p style={{ margin: 0, fontSize: 15, color: 'var(--text-mid)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{review}</p>
             </section>
           )}
 

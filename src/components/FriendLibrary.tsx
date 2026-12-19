@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { sharedReviewOf } from '@/lib/review'
+import { reviewOf } from '@/lib/review'
 import { ArrowLeft, Star, Plus, Check } from 'lucide-react'
 import { getFriendEntries, getAllEntries, addToMyBacklog } from '@/lib/db'
 import { HOBBY_MAP, HOBBIES, STATUS_LABELS, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
@@ -111,7 +111,7 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
     )
   }
 
-  const review = (e: Entry) => sharedReviewOf(e)
+  const review = (e: Entry) => reviewOf(e)
 
   return (
     <div>

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { sharedReviewOf } from '@/lib/review'
+import { reviewOf } from '@/lib/review'
 import { MEAL_TAG_LABEL, readRecipe } from '@/lib/recipe'
 import { badRequest, hobbyName, isPercent, libraryQuery, ok, osContext, searchParamsObject } from '@/lib/os/server'
 
@@ -79,9 +79,8 @@ export async function GET(req: Request) {
       progressTotal: e.progress_total,
       percent: isPercent(e.hobby_category),
       notes: e.notes ?? '',
-      // What friends read as the review: the separate review when there is one,
-      // otherwise the notes of a finished entry, as before 0.13.0.
-      review: sharedReviewOf(e) ?? '',
+      // The review friends read, kept apart from the notes since 0.13.0.
+      review: reviewOf(e),
       completedAt: e.date_completed ? e.date_completed.slice(0, 10) : null,
       updatedAt: e.updated_at,
       ...(e.hobby_category === 'cooking' ? { recipe: osRecipe(e.metadata) } : {}),
