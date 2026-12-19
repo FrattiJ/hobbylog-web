@@ -16,7 +16,6 @@ export function cleanPath(pathname: string): string {
   return pathname.replace(/\/$/, '') || '/'
 }
 
-/** Whether a nav link stands for the page being shown. */
 export function isActive(pathname: string, href: string, also: string[] = []): boolean {
   const p = cleanPath(pathname)
   return p === href || also.includes(p) || (href !== '/dashboard' && href !== '/settings' && p.startsWith(`${href}/`))

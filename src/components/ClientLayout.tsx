@@ -80,7 +80,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => { setDrawerOpen(false) }, [pathname])
 
-  // The drawer closes on Escape like any other panel.
   useEffect(() => {
     if (!drawerOpen) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false) }
@@ -88,7 +87,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return () => window.removeEventListener('keydown', onKey)
   }, [drawerOpen])
 
-  // "/" from anywhere opens Search, the way most apps with a search box work.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || typingInto(e.target)) return

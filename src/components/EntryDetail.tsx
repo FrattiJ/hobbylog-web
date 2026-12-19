@@ -503,7 +503,6 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
             </section>
           )}
 
-          {/* The recipe itself: read view, with an edit mode of its own. */}
           {isRecipe && (
             <section className="card" aria-labelledby="recipe-title">
               <div className="card-head">

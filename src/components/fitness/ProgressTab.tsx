@@ -55,13 +55,13 @@ export default function ProgressTab() {
   return (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        <StatCard label="Workouts" value={dates.length} accent={ACCENT} index={0} />
-        <StatCard label="Current Streak" value={streak.current} sub="Days" accent="#eab308" index={1} />
+        <StatCard label="Workouts" value={dates.length} />
+        <StatCard label="Current Streak" value={streak.current} sub="Days" />
         {/* Longest streak and this-week were both restating what the heatmap
             directly below already shows. Volume and time trained are the two
             totals nothing else on the page adds up. */}
-        <StatCard label="Volume Lifted" value={Math.round(totals.volume)} sub="lbs" accent="#22c55e" index={2} />
-        <StatCard label="Time Trained" value={timeTrained.value} sub={timeTrained.unit} accent="#099bbe" index={3} />
+        <StatCard label="Volume Lifted" value={Math.round(totals.volume)} sub="lbs" />
+        <StatCard label="Time Trained" value={timeTrained.value} sub={timeTrained.unit} />
       </div>
 
       <Rule>Consistency</Rule>

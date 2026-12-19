@@ -547,8 +547,8 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
           })()}
           {view === 'list' ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))', gap: 12 }}>
-              {visible.map((entry, i) => (
-                <EntryCard key={entry.id} entry={entry} index={i} showType={hobbyId === 'books'}
+              {visible.map((entry) => (
+                <EntryCard key={entry.id} entry={entry} showType={hobbyId === 'books'}
                   selectable={selectMode} selected={selectedIds.has(entry.id)} onToggleSelect={toggleSelect} />
               ))}
             </div>

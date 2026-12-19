@@ -11,8 +11,6 @@ const RANK = '#d97706'
 
 export default function EntryCard({ entry, showType = true, selectable = false, selected = false, onToggleSelect }: {
   entry: Entry
-  /** Kept for callers that pass a list position; cards no longer stagger in. */
-  index?: number
   // The hobby badge. Worth showing where hobbies are mixed (search); on a
   // hobby's own page it only repeats the heading.
   showType?: boolean

@@ -123,14 +123,14 @@ export default function StatsPage() {
         </div>
 
         <div className="kpi-row">
-          <StatCard label="Finished" value={period.finished} accent="#22c55e" sub={inRange} index={0} />
-          <StatCard label="Added" value={period.added} accent="#a577f2" sub={inRange} index={1} />
+          <StatCard label="Finished" value={period.finished} sub={inRange} />
+          <StatCard label="Added" value={period.added} sub={inRange} />
           <StatCard
             label={period.net > 0 ? 'Pile grew by' : period.net < 0 ? 'Pile shrank by' : 'Pile held steady'}
-            value={Math.abs(period.net)} accent={period.net > 0 ? '#d97706' : '#22c55e'}
-            sub={period.net > 0 ? 'more added than finished' : period.net < 0 ? 'more finished than added' : 'added as many as you finished'} index={2} />
-          <StatCard label="Hours logged" value={period.hours} accent="#099bbe"
-            sub={period.hours > 0 ? `${period.hoursPerWeek} a week, over ${period.activeDays} ${period.activeDays === 1 ? 'day' : 'days'}` : 'from sessions and workouts'} index={3} />
+            value={Math.abs(period.net)}
+            sub={period.net > 0 ? 'more added than finished' : period.net < 0 ? 'more finished than added' : 'added as many as you finished'} />
+          <StatCard label="Hours logged" value={period.hours}
+            sub={period.hours > 0 ? `${period.hoursPerWeek} a week, over ${period.activeDays} ${period.activeDays === 1 ? 'day' : 'days'}` : 'from sessions and workouts'} />
         </div>
 
         <div className="stat-grid">
@@ -180,14 +180,14 @@ export default function StatsPage() {
         </div>
 
         <div className="kpi-row">
-          <StatCard label="Backlog at your pace" value={profile.backlogMonths ?? '—'} suffix=" mo" accent="#a577f2"
-            sub={pace > 0 ? `${profile.backlogHours.toLocaleString()} h left, at ${pace} h a week` : `${profile.backlogHours.toLocaleString()} h left. Log sessions to get a pace`} index={0} />
-          <StatCard label="Typical time to finish" value={library.medianDaysToFinish ?? '—'} suffix={library.medianDaysToFinish === 1 ? ' day' : ' days'} accent="#099bbe"
-            sub={library.timedFinishes > 0 ? `median of ${library.timedFinishes} with a start and finish date` : 'needs a start and a finish date'} index={1} />
-          <StatCard label="Finish rate" value={library.finishRate ?? '—'} suffix="%" accent="#22c55e"
-            sub={library.finishRate != null ? `${library.finished.toLocaleString()} finished, ${library.dropped.toLocaleString()} dropped` : 'nothing finished or dropped yet'} index={2} />
-          <StatCard label="Average rating" value={library.averageRating ?? '—'} accent="#d97706"
-            sub={library.rated > 0 ? `across ${library.rated.toLocaleString()} rated` : 'nothing rated yet'} index={3} />
+          <StatCard label="Backlog at your pace" value={profile.backlogMonths ?? '—'} suffix=" mo"
+            sub={pace > 0 ? `${profile.backlogHours.toLocaleString()} h left, at ${pace} h a week` : `${profile.backlogHours.toLocaleString()} h left. Log sessions to get a pace`} />
+          <StatCard label="Typical time to finish" value={library.medianDaysToFinish ?? '—'} suffix={library.medianDaysToFinish === 1 ? ' day' : ' days'}
+            sub={library.timedFinishes > 0 ? `median of ${library.timedFinishes} with a start and finish date` : 'needs a start and a finish date'} />
+          <StatCard label="Finish rate" value={library.finishRate ?? '—'} suffix="%"
+            sub={library.finishRate != null ? `${library.finished.toLocaleString()} finished, ${library.dropped.toLocaleString()} dropped` : 'nothing finished or dropped yet'} />
+          <StatCard label="Average rating" value={library.averageRating ?? '—'}
+            sub={library.rated > 0 ? `across ${library.rated.toLocaleString()} rated` : 'nothing rated yet'} />
         </div>
 
         <div className="stat-grid">

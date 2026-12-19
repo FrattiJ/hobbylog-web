@@ -3,10 +3,7 @@
 interface StatCardProps {
   label: string
   value: string | number
-  /** Kept for callers; a figure card no longer carries its own colour. */
-  accent?: string
   sub?: string
-  index?: number
   // Printed straight after the number: "%", " mo", " days".
   suffix?: string
 }
