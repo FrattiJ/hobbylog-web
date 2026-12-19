@@ -517,6 +517,8 @@ input[type='date']::-webkit-calendar-picker-indicator { filter: invert(0.4); }
 .tour-preview {
   position: relative; height: 290px; overflow: hidden; padding: 20px 20px 0;
   background: var(--bg-base); border: 1px solid var(--border-dim);
+  /* A picture of a page: nothing in it can be scrolled or dragged away. */
+  pointer-events: none; user-select: none;
 }
 /* The preview is a cropped look at a page, so it fades out rather than ending
    on a hard edge halfway through a tile. */

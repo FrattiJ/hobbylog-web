@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { lockScroll } from './ui/viewport'
 
 // An in-app replacement for window.confirm(). The browser's own box cannot be
 // styled, says nothing about what will be lost beyond one line of text, and is
@@ -47,6 +48,7 @@ export default function ConfirmProvider({ children }: { children: React.ReactNod
 
   useEffect(() => {
     if (!open) return
+    const unlock = lockScroll()
     ;(open.danger ? cancelRef : confirmRef).current?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); close(false) }
@@ -59,7 +61,7 @@ export default function ConfirmProvider({ children }: { children: React.ReactNod
     }
     // Capture, so Escape closes this and not a dialog underneath it.
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    return () => { window.removeEventListener('keydown', onKey, true); unlock() }
   }, [open, close])
 
   return (

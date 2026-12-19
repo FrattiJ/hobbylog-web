@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { accentVar, ink } from './ui/accent'
+import { lockScroll, fitVisibleViewport } from './ui/viewport'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, X, ChevronRight } from 'lucide-react'
 import { CHANGELOG, markChangelogSeen, type TourPreview } from '@/lib/changelog'
@@ -216,6 +217,12 @@ export default function WhatsNew({ onClose }: { onClose: () => void }) {
   // right, going back from the left.
   const [dir, setDir] = useState<1 | -1>(1)
   const panel = useRef<HTMLDivElement>(null)
+  const overlay = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const unlock = lockScroll()
+    const unfit = overlay.current ? fitVisibleViewport(overlay.current) : () => {}
+    return () => { unfit(); unlock() }
+  }, [])
   const primary = useRef<HTMLButtonElement>(null)
 
   const close = useCallback(() => { markChangelogSeen(); onClose() }, [onClose])
@@ -261,9 +268,9 @@ export default function WhatsNew({ onClose }: { onClose: () => void }) {
   const isLast = step === steps.length - 1
 
   return (
-    <div className="overlay" onMouseDown={(e) => { if (e.currentTarget === e.target) close() }}>
+    <div ref={overlay} className="overlay" onMouseDown={(e) => { if (e.currentTarget === e.target) close() }}>
       <div className="dialog-shadow" style={{ '--dialog-w': `${view === 'tour' ? 720 : 520}px` } as React.CSSProperties}>
-        <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="whatsnew-title" className="dialog chamfer" style={{ padding: 'clamp(18px, 4vw, 28px)', overflowY: 'auto' }}>
+        <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="whatsnew-title" className="dialog chamfer" style={{ padding: 'clamp(18px, 4vw, 28px)', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
             <p className="muted" style={{ margin: 0, fontSize: 14 }}>New in Hobbylog <span className="num">{latest.version}</span></p>
             <button type="button" className="btn btn-ghost btn-icon btn-sm" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></button>

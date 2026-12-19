@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { X } from 'lucide-react'
+import { lockScroll, fitVisibleViewport } from './viewport'
 
 // Every dialog in the app: a chamfered card over a dimmed page on a laptop, a
 // sheet from the bottom edge on a phone (ui.css decides which). It closes on
@@ -28,6 +29,7 @@ export default function Dialog({ title, onClose, children, footer, width = 480, 
   describedBy?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const overlayRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose }, [onClose])
@@ -36,9 +38,8 @@ export default function Dialog({ title, onClose, children, footer, width = 480, 
     const me = Symbol('dialog')
     stack.push(me)
     const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const root = document.documentElement
-    const lockedBefore = root.style.overflow
-    root.style.overflow = 'hidden'
+    const unlock = lockScroll()
+    const unfit = overlayRef.current ? fitVisibleViewport(overlayRef.current) : () => {}
     // A field that asked for focus (autoFocus) keeps it; otherwise the dialog
     // itself takes it, so a screen reader starts at the title.
     const node = ref.current
@@ -60,13 +61,14 @@ export default function Dialog({ title, onClose, children, footer, width = 480, 
     return () => {
       window.removeEventListener('keydown', onKey)
       stack.splice(stack.indexOf(me), 1)
-      if (stack.length === 0) root.style.overflow = lockedBefore
+      unfit()
+      unlock()
       returnTo?.focus()
     }
   }, [])
 
   return (
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
+    <div ref={overlayRef} className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) closeRef.current() }}>
       <div className="dialog-shadow" style={{ '--dialog-w': `${width}px` } as React.CSSProperties}>
         <div ref={ref} className="dialog chamfer" role={role} aria-modal="true" aria-labelledby={titleId} aria-describedby={describedBy} tabIndex={-1}>
           <div className="dialog-head">

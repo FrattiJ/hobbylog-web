@@ -13,6 +13,7 @@ import OnboardingSelector from './OnboardingSelector'
 import WhatsNew from './WhatsNew'
 import QuickAddPanel from './QuickAddPanel'
 import QuickLogModal from './QuickLogModal'
+import { lockScroll } from './ui/viewport'
 import Logo from './Logo'
 import { HobbyContext } from './HobbyContext'
 import { QuickActionsContext } from './QuickActions'
@@ -82,9 +83,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (!drawerOpen) return
+    const unlock = lockScroll()
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false) }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => { window.removeEventListener('keydown', onKey); unlock() }
   }, [drawerOpen])
 
   useEffect(() => {
