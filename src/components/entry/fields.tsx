@@ -16,16 +16,25 @@ export function useAutosave(value: string, save: (v: string) => Promise<void>, d
   const saveRef = useRef(save)
   useEffect(() => { saveRef.current = save }, [save])
 
+  const running = useRef(false)
+
+  // One save at a time. Whatever was typed while one was out goes in the next,
+  // so an older save can never land after a newer one.
   const flush = useCallback(async () => {
-    const v = latest.current
-    if (v === stored.current) return
-    setState('saving')
+    if (running.current || latest.current === stored.current) return
+    running.current = true
     try {
-      await saveRef.current(v)
-      stored.current = v
-      setState(latest.current === v ? 'saved' : 'saving')
+      while (latest.current !== stored.current) {
+        const v = latest.current
+        setState('saving')
+        await saveRef.current(v)
+        stored.current = v
+      }
+      setState('saved')
     } catch {
       setState('error')
+    } finally {
+      running.current = false
     }
   }, [])
 
@@ -76,12 +85,16 @@ export function NumberField({ id, value, onCommit, label, min = 0, max, step = 1
   const [draft, setDraft] = useState<string | null>(null)
   // Escape blurs the field too; this stops that blur from saving what was undone.
   const cancelled = useRef(false)
+  // A number field reads as empty while its text is not a number ("23-"), so
+  // that has to be told apart from a field cleared on purpose.
+  const unreadable = useRef(false)
   const shown = draft ?? (value == null ? '' : String(value))
 
   function commit() {
     if (cancelled.current) { cancelled.current = false; return }
     if (draft === null) return
     setDraft(null)
+    if (unreadable.current) { unreadable.current = false; return }
     if (draft.trim() === '') { if (value !== null) onCommit(null); return }
     const n = Number(draft)
     if (isNaN(n)) return
@@ -92,7 +105,7 @@ export function NumberField({ id, value, onCommit, label, min = 0, max, step = 1
   return (
     <input id={id} className="input input-sm input-num" type="number" inputMode="decimal"
       min={min} max={max} step={step} value={shown} placeholder={placeholder} aria-label={label}
-      onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+      onChange={(e) => { unreadable.current = e.target.validity.badInput; setDraft(e.target.value) }} onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur()
         if (e.key === 'Escape') { cancelled.current = true; setDraft(null); e.currentTarget.blur() }

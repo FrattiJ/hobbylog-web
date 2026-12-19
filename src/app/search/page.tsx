@@ -1,13 +1,14 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { Suspense, useState, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { Search } from 'lucide-react'
 import EntryCard from '@/components/EntryCard'
 import type { Entry, HobbyCategory, EntryStatus } from '@/types/database'
 import { STATUS_LABELS, STATUS_COLORS } from '@/lib/hobbies'
 import { getAllEntries, ENTRIES_CHANGED_EVENT } from '@/lib/db'
 import { useHobbies } from '@/components/HobbyContext'
-import { readParam, readParamOneOf, useUrlParams } from '@/lib/urlState'
+import { oneOf, useUrlParams } from '@/lib/urlState'
 import { HOBBIES } from '@/lib/hobbies'
 import { useProgressive } from '@/lib/useProgressive'
 import ListFooter from '@/components/ListFooter'
@@ -18,16 +19,19 @@ const STATUS_OPTIONS: (EntryStatus | 'all')[] = ['all', 'wishlist', 'backlog', '
 
 type SortKey = 'recent' | 'name' | 'rating' | 'added'
 
-export default function SearchPage() {
+function SearchInner() {
   const { enabledHobbies } = useHobbies()
   const [entries, setEntries] = useState<Entry[]>([])
   // Every filter is read from the URL on arrival and written back as it
-  // changes, so a search can be bookmarked or sent to someone.
-  const [query, setQuery] = useState(() => readParam('q') ?? '')
-  const [hobbyFilter, setHobbyFilter] = useState<HobbyCategory | 'all'>(() => readParamOneOf('hobby', HOBBIES.map((h) => h.id)) ?? 'all')
-  const [statusFilter, setStatusFilter] = useState<EntryStatus | 'all'>(() => readParamOneOf('status', STATUS_OPTIONS) ?? 'all')
-  const [minRating, setMinRating] = useState(() => { const v = readParam('min'); return v && !isNaN(parseFloat(v)) ? v : '' })
-  const [sort, setSort] = useState<SortKey>(() => readParamOneOf('sort', ['recent', 'name', 'rating', 'added'] as const) ?? 'recent')
+  // changes, so a search can be bookmarked or sent to someone. Read through the
+  // router rather than window.location: a link from Home renders this page
+  // before the address bar has changed.
+  const params = useSearchParams()
+  const [query, setQuery] = useState(() => params.get('q') ?? '')
+  const [hobbyFilter, setHobbyFilter] = useState<HobbyCategory | 'all'>(() => oneOf(params.get('hobby'), HOBBIES.map((h) => h.id)) ?? 'all')
+  const [statusFilter, setStatusFilter] = useState<EntryStatus | 'all'>(() => oneOf(params.get('status'), STATUS_OPTIONS) ?? 'all')
+  const [minRating, setMinRating] = useState(() => { const v = params.get('min'); return v && !isNaN(parseFloat(v)) ? v : '' })
+  const [sort, setSort] = useState<SortKey>(() => oneOf(params.get('sort'), ['recent', 'name', 'rating', 'added'] as const) ?? 'recent')
   const [filtersOpen, setFiltersOpen] = useState(false)
   useUrlParams({
     hobby: hobbyFilter === 'all' ? null : hobbyFilter,
@@ -143,5 +147,13 @@ export default function SearchPage() {
         <ListFooter sentinel={paged.sentinel} shown={paged.shown} total={filtered.length} done={paged.done} more={paged.more} />
       )}
     </div>
+  )
+}
+
+export default function SearchPage() {
+  return (
+    <Suspense fallback={<div className="page" />}>
+      <SearchInner />
+    </Suspense>
   )
 }

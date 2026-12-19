@@ -14,7 +14,9 @@ function EntryInner() {
 
   const load = useCallback(() => {
     if (!id) { setLoading(false); return }
-    getEntryById(id).then((e) => setEntry(e as unknown as WebEntry)).finally(() => setLoading(false))
+    getEntryById(id)
+      .then((e) => setEntry((shown) => (e as unknown as WebEntry | null) ?? (shown?.id === id ? shown : null)))
+      .finally(() => setLoading(false))
   }, [id])
 
   // A session logged from the Log dialog changes the entry from outside this page.

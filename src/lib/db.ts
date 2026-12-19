@@ -2,6 +2,8 @@ import { supabase } from './supabaseClient'
 import { currentUserId } from './currentUser'
 import type { Entry, EntryStatus, HobbyCategory, Profile, Session } from '@/types/database'
 import type { NewTimeWindow, TimeWindow } from './windows'
+import { HOBBY_MAP } from './hobbies'
+import { reviewOf } from './review'
 
 // Web data layer: mirrors the desktop app's src/lib/db.ts API surface, but backed by
 // Supabase (web_entries) so the desktop UI components port over almost unchanged.
@@ -395,6 +397,12 @@ export async function cancelFriendRequest(id: string): Promise<void> {
 
 // Copy a friend's item into my own backlog — title/cover/refs only, never their
 // rating, review, or progress.
+// What is theirs alone stays behind when you add a friend's entry: their review,
+// earlier finishes, checklist and place in a series.
+const PERSONAL_METADATA = ['review', 'past_finishes', 'checklist', 'volume_current']
+const withoutPersonal = (m: Record<string, unknown> | null) =>
+  Object.fromEntries(Object.entries(m ?? {}).filter(([k]) => !PERSONAL_METADATA.includes(k)))
+
 export async function addToMyBacklog(e: Entry): Promise<void> {
   await insertEntry({
     hobby_category: e.hobby_category,
@@ -407,7 +415,7 @@ export async function addToMyBacklog(e: Entry): Promise<void> {
     cover_url: e.cover_url,
     external_id: e.external_id,
     external_source: e.external_source,
-    metadata: { ...(e.metadata ?? {}), added_via: 'friend' },
+    metadata: { ...withoutPersonal(e.metadata), added_via: 'friend' },
     book_subtype: e.book_subtype,
     current_season: null,
     current_episode: null,
@@ -417,6 +425,25 @@ export async function addToMyBacklog(e: Entry): Promise<void> {
   })
 }
 
+// A friend's entries come without their notes, which are the owner's notepad.
+// Two kinds are meant to be read and are fetched on their own: a recipe's notes
+// for next time, and the notes of a finished entry with no review of its own,
+// which is where reviews were written before 0.13.0.
+const FRIEND_COLUMNS = 'id, user_id, hobby_category, title, status, rating, progress_current, progress_total, cover_url, external_id, external_source, metadata, book_subtype, current_season, current_episode, priority, is_private, date_started, date_completed, created_at, updated_at'
+
+async function withSharedNotes(rows: Row[]): Promise<Row[]> {
+  const shared = rows.filter((r) => HOBBY_MAP[r.hobby_category as HobbyCategory]?.recipe
+    || (r.status === 'completed' && !reviewOf({ metadata: r.metadata as Record<string, unknown> | null })))
+  const ids = shared.map((r) => r.id as string)
+  const batches = await Promise.all(Array.from({ length: Math.ceil(ids.length / 100) }, async (_, i) => {
+    const { data, error } = await supabase.from('web_entries').select('id, notes').in('id', ids.slice(i * 100, i * 100 + 100))
+    if (error) throw error
+    return (data ?? []) as { id: string; notes: string | null }[]
+  }))
+  const notes = new Map(batches.flat().map((r) => [r.id, r.notes]))
+  return rows.map((r) => ({ ...r, notes: notes.get(r.id as string) ?? null }))
+}
+
 // Recent activity across ALL friends — most-recently-updated entries, each tagged
 // with which friend it belongs to. Powers the Friends feed.
 export interface FeedItem { entry: Entry; friend: FriendView }
@@ -424,18 +451,19 @@ export async function getFriendsFeed(limit = 40): Promise<FeedItem[]> {
   const friends = await listFriends()
   if (friends.length === 0) return []
   const byId = new Map(friends.map((f) => [f.user_id, f]))
-  const { data, error } = await supabase.from('web_entries').select('*')
+  const { data, error } = await supabase.from('web_entries').select(FRIEND_COLUMNS)
     .in('user_id', friends.map((f) => f.user_id))
     .order('updated_at', { ascending: false }).limit(limit)
   if (error) throw error
-  return (data ?? []).map((r) => ({ entry: parseEntry(r), friend: byId.get((r as Row).user_id as string)! })).filter((x) => x.friend)
+  const rows = await withSharedNotes((data ?? []) as unknown as Row[])
+  return rows.map((r) => ({ entry: parseEntry(r), friend: byId.get(r.user_id as string)! })).filter((x) => x.friend)
 }
 
 // A friend's library — accepted-friend RLS on web_entries permits this read.
 export async function getFriendEntries(friendId: string): Promise<Entry[]> {
-  const { data, error } = await supabase.from('web_entries').select('*').eq('user_id', friendId).order('updated_at', { ascending: false })
+  const { data, error } = await supabase.from('web_entries').select(FRIEND_COLUMNS).eq('user_id', friendId).order('updated_at', { ascending: false })
   if (error) throw error
-  return (data ?? []).map(parseEntry)
+  return (await withSharedNotes((data ?? []) as unknown as Row[])).map(parseEntry)
 }
 
 // ── Global benchmark (aggregate across all users, anonymous) ────────────────────

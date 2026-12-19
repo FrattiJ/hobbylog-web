@@ -97,7 +97,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   // Notes and review are typed, so they are this page's own and save as you go.
   const [notes, setNotes] = useState(entry.notes ?? '')
   const [review, setReview] = useState(() => reviewOf(entry))
-  const [writingReview, setWritingReview] = useState(false)
+  const [writingReview, setWritingReview] = useState(() => reviewOf(entry) !== '')
   const saveNotes = useCallback((v: string) => updateEntry(entry.id, { notes: v.trim() || null }), [entry.id])
   const saveReview = useCallback(async (v: string) => { await patchEntryMetadata(entry.id, { review: v.trim() || null }) }, [entry.id])
   const notesSave = useAutosave(notes, saveNotes)
@@ -175,8 +175,10 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
     if (!saved) finishFill.current = fill
   }
 
-  const changeProgress = (v: number | null) =>
-    persist({ progress: v ?? 0 }, () => updateEntry(entry.id, { progress_current: v ?? 0 }), 'Could not save your progress. Try again.')
+  async function changeProgress(v: number | null) {
+    if (v == null) return
+    await persist({ progress: v }, () => updateEntry(entry.id, { progress_current: v }), 'Could not save your progress. Try again.')
+  }
 
   const changeRating = (v: number | null) =>
     persist({ rating: v }, () => updateEntry(entry.id, { rating: v }), 'Could not save your rating. Try again.')
@@ -248,7 +250,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
     ? 'Friends see these as your notes for next time.'
     : isCompleted && !review.trim()
       ? 'Friends see your notes as your review until you write one below.'
-      : 'Only you can see your notes.'
+      : 'Friends don’t see your notes.'
 
   function progressControl() {
     if (isRecipe) {

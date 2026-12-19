@@ -83,9 +83,9 @@ export async function updateEntry(id: string, patch: Partial<WebEntry>, opts: { 
   if (error) throw error
 }
 
-// Metadata merges on one entry run one at a time, so two that overlap (a review
-// saving while a checklist item is ticked) cannot both read the old copy and
-// each drop the other's key.
+// Metadata merges made through here run one at a time per entry, so two that
+// overlap (a review saving while a checklist item is ticked) cannot both read
+// the old copy and each drop the other's key.
 const metadataQueue = new Map<string, Promise<unknown>>()
 
 /**
@@ -129,15 +129,16 @@ export async function refetchDetails(entry: WebEntry): Promise<Partial<WebEntry>
     if (d.progress_total != null) total = d.progress_total
     meta = { ...meta, ...d.metadata }
   }
-  const patch: Partial<WebEntry> = {
+  const fields: Partial<WebEntry> = {
     cover_url: entry.cover_url || hit.cover_url,
     external_id: hit.external_id,
     external_source: hit.external_source,
     progress_total: total ?? entry.progress_total,
-    metadata: { ...(entry.metadata ?? {}), ...meta },
   }
-  await updateEntry(entry.id, patch)
-  return patch
+  // Merged into the stored metadata at write time: the lookup above takes
+  // seconds, and a review saved meanwhile must survive it.
+  const metadata = await patchEntryMetadata(entry.id, meta, fields)
+  return { ...fields, metadata }
 }
 
 export async function deleteEntry(id: string): Promise<void> {

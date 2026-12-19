@@ -55,6 +55,8 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
   // Typing a title in yourself, for something the catalog does not have.
   const [manual, setManual] = useState(false)
   const seq = useRef(0)
+  // Each pick's catalog lookup answers late; one that is no longer current is dropped.
+  const pickSeq = useRef(0)
   const coverFileRef = useRef<HTMLInputElement>(null)
 
   // Book subtype drives the search source: manga -> Jikan (series), audiobook ->
@@ -85,6 +87,7 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
   }, [query, searchType, selected])
 
   async function pick(hit: CatalogHit) {
+    const mine = ++pickSeq.current
     setSelected(hit)
     setTitle(hit.title)
     setCoverUrl(hit.cover_url ?? '')
@@ -112,6 +115,7 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
     if (hobbyId === 'movies' || hobbyId === 'tv') {
       setEnriching(true)
       const d = await fetchCatalogDetails(hobbyId === 'movies' ? 'movie' : 'tv', hit.external_id)
+      if (mine !== pickSeq.current) return
       setEnriching(false)
       if (d.progress_total != null) total = d.progress_total
       setSelected({ ...hit, metadata: { ...hit.metadata, ...d.metadata } })
@@ -193,13 +197,16 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
     if (!title) setTitle(query.trim())
   }
   function backToSearch() {
-    setSelected(null); setManual(false); setTitle(''); setCoverUrl(''); setProgressTotal(''); setGameTTB(''); setTtbTiers(null)
+    pickSeq.current++
+    setSelected(null); setManual(false); setEnriching(false); setTitle(''); setCoverUrl('')
+    setProgressTotal(''); setGameTTB(''); setTtbTiers(null); setVolumeTotal(''); setVolumeCurrent('')
   }
 
   // Anything filled in by hand makes leaving ask first. A search pick on its
   // own is quick to find again.
   const filledIn = !onSearchStep && !!(
-    (!selected && (title.trim() || progressTotal || gameTTB || coverUrl)) ||
+    title.trim() !== (selected?.title ?? '') ||
+    (!selected && (progressTotal || gameTTB || coverUrl)) ||
     notes.trim() || rating || rankInput || dateStarted || dateCompleted || volumeCurrent ||
     checklist.length || recipe !== EMPTY_RECIPE || status !== 'backlog' || isPrivate
   )
@@ -295,7 +302,7 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
 
             <div className="field">
               <label className="label" htmlFor="add-title">Title</label>
-              <input id="add-title" className="input" value={title} onChange={(e) => { setTitle(e.target.value); setSelected(null) }} placeholder={isRecipe ? 'Recipe name' : 'Title'} autoFocus={!selected} required />
+              <input id="add-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={isRecipe ? 'Recipe name' : 'Title'} autoFocus={!selected} required />
             </div>
 
             <div className="field">

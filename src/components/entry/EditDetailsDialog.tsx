@@ -6,7 +6,7 @@ import Dialog from '../ui/Dialog'
 import { useConfirm } from '../ConfirmDialog'
 import { useToast } from '../Toast'
 import { updateEntry, deleteEntry, refetchDetails, patchEntryMetadata, type WebEntry } from '@/lib/entries'
-import { getEntryById, normalizeBacklogPriorities } from '@/lib/db'
+import { normalizeBacklogPriorities } from '@/lib/db'
 import { statusLabelFor, type HobbyConfig } from '@/lib/hobbies'
 import { searchTypeFor } from '@/lib/search'
 import { formatDay, todayIso, isoDayOf, dayToTimestamp } from '@/lib/format'
@@ -162,10 +162,7 @@ export default function EditDetailsDialog({ entry, hobby, totalLabel, onClose, o
   async function updateDetails() {
     setBusy(true)
     try {
-      // From the stored copy, so the refresh cannot write over a review or a
-      // checklist saved since this page loaded.
-      const fresh = await getEntryById(entry.id)
-      const patch = fresh ? await refetchDetails(fresh as unknown as WebEntry) : null
+      const patch = await refetchDetails(entry)
       if (patch) { toastSuccess('Details refreshed from the catalog'); onChanged() }
       else toastError(`No catalog match for ${entry.title}`)
     } catch {

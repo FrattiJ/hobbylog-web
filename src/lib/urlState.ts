@@ -15,10 +15,14 @@ export function readParam(key: string): string | null {
   return new URLSearchParams(window.location.search).get(key)
 }
 
+/** The value, if it is one of the allowed ones. */
+export function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | null {
+  return value !== null && (allowed as readonly string[]).includes(value) ? (value as T) : null
+}
+
 /** readParam, but only if the value is one of the allowed ones. */
 export function readParamOneOf<T extends string>(key: string, allowed: readonly T[]): T | null {
-  const v = readParam(key)
-  return v !== null && (allowed as readonly string[]).includes(v) ? (v as T) : null
+  return oneOf(readParam(key), allowed)
 }
 
 /** Set or clear parameters on the current URL. null, undefined and '' clear. */
