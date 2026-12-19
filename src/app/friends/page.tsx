@@ -1,29 +1,38 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { UserPlus, Check, X, Users, Undo2, Star } from 'lucide-react'
-import Link from 'next/link'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { UserPlus, Check, X, Undo2, Star, Link2, Share2, Users } from 'lucide-react'
 import {
-  searchUsers, discoverUsers, sendFriendRequest, listFriends, listIncomingRequests,
+  searchUsers, friendSuggestions, sendFriendRequest, listFriends, listIncomingRequests,
   listOutgoingRequests, respondToRequest, removeFriend, cancelFriendRequest,
-  getProfile, getFriendsFeed, PROFILE_CHANGED_EVENT,
-  type UserRef, type FriendView, type FeedItem,
+  getProfile, getFriendsFeed, getFriendEntries, getAllEntries, getInviteCode, PROFILE_CHANGED_EVENT,
+  type UserRef, type FriendView, type FeedItem, type Suggestion,
 } from '@/lib/db'
-import { HOBBY_MAP, statusLabelFor } from '@/lib/hobbies'
+import { HOBBY_MAP } from '@/lib/hobbies'
+import { reviewOf } from '@/lib/review'
+import { tasteMatch, type TasteMatch } from '@/lib/social'
+import { oneOf, useUrlParams } from '@/lib/urlState'
 import type { Entry } from '@/types/database'
 import FriendLibrary from '@/components/FriendLibrary'
 import { useConfirm } from '@/components/ConfirmDialog'
+import { useToast } from '@/components/Toast'
 import { accentVar } from '@/components/ui/accent'
 
+type Tab = 'feed' | 'friends' | 'find'
+const TABS: Tab[] = ['feed', 'friends', 'find']
+
+// The feed is what friends did with things: finished, started, dropped. A
+// backlog or wishlist addition is housekeeping, not news.
+const NEWS = new Set(['completed', 'in_progress', 'dropped'])
+
 function activityVerb(e: Entry): string {
-  if (e.status === 'completed') return 'finished'
+  if (e.status === 'completed') return HOBBY_MAP[e.hobby_category]?.recipe ? 'made' : 'finished'
   if (e.status === 'dropped') return 'dropped'
-  if (e.status === 'backlog') return 'added to backlog'
-  if (e.status === 'wishlist') return 'wishlisted'
-  if (e.hobby_category === 'games') return 'is playing'
-  if (e.hobby_category === 'movies' || e.hobby_category === 'tv') return 'is watching'
-  if (e.hobby_category === 'books') return 'is reading'
-  return 'is working on'
+  if (e.hobby_category === 'games') return 'started playing'
+  if (e.hobby_category === 'movies' || e.hobby_category === 'tv') return 'started watching'
+  if (e.hobby_category === 'books') return 'started reading'
+  return 'started'
 }
 
 function timeAgo(iso: string): string {
@@ -36,44 +45,57 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString()
 }
 
-function Avatar({ url, name, size = 30 }: { url: string | null; name: string; size?: number }) {
+function Avatar({ url, name, size = 36 }: { url: string | null; name: string; size?: number }) {
   return (
-    <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.45 }}>
+    <span className="avatar" aria-hidden="true" style={{ width: size, height: size, fontSize: size * 0.42 }}>
       {url
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={url} alt="" loading="lazy" decoding="async" />
-        : (name || 'O')[0].toUpperCase()}
+        : (name || '?')[0].toUpperCase()}
     </span>
   )
 }
 
-export default function FriendsPage() {
+function matchLine(m: TasteMatch | undefined): string {
+  if (!m) return 'Working out your taste match…'
+  if (m.pct != null) return `${m.pct}% taste match · ${m.inCommon} in common`
+  return m.inCommon > 0 ? `${m.inCommon} in common · rate 3 of the same to see a match` : 'Nothing in common yet'
+}
+
+function FriendsInner() {
   const confirm = useConfirm()
+  const { success, error: toastError } = useToast()
+  const params = useSearchParams()
+  const [tab, setTab] = useState<Tab>(() => oneOf(params.get('tab'), TABS) ?? 'feed')
+  useUrlParams({ tab: tab === 'feed' ? null : tab })
   const [selected, setSelected] = useState<{ id: string; username: string; avatar_url: string | null; entryId?: string } | null>(null)
+
   const [myHandle, setMyHandle] = useState('')
-
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<UserRef[]>([])
-  // Who else is on the app, shown before you type. Search alone meant you could
-  // only find someone whose handle you'd already been told.
-  const [suggested, setSuggested] = useState<UserRef[]>([])
-  const [searching, setSearching] = useState(false)
-  const [requested, setRequested] = useState<Set<string>>(new Set())
-  const [msg, setMsg] = useState<string | null>(null)
-
+  const [inviteCode, setInviteCode] = useState<string | null>(null)
   const [friends, setFriends] = useState<FriendView[]>([])
   const [incoming, setIncoming] = useState<FriendView[]>([])
   const [outgoing, setOutgoing] = useState<FriendView[]>([])
   const [feed, setFeed] = useState<FeedItem[]>([])
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [matches, setMatches] = useState<Map<string, TasteMatch>>(new Map())
+  const [loaded, setLoaded] = useState(false)
+
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<UserRef[]>([])
+  const [searching, setSearching] = useState(false)
+  const [requested, setRequested] = useState<Set<string>>(new Set())
   const seq = useRef(0)
 
   const load = useCallback(() => {
-    listFriends().then(setFriends).catch(() => {})
-    listIncomingRequests().then(setIncoming).catch(() => {})
-    listOutgoingRequests().then(setOutgoing).catch(() => {})
-    getFriendsFeed().then(setFeed).catch(() => {})
+    Promise.all([
+      listFriends().then(setFriends),
+      listIncomingRequests().then(setIncoming),
+      listOutgoingRequests().then(setOutgoing),
+      getFriendsFeed().then(setFeed),
+    ]).catch(() => {}).finally(() => setLoaded(true))
+    friendSuggestions().then(setSuggestions).catch(() => {})
     getProfile().then((p) => setMyHandle(p.username ?? '')).catch(() => {})
-    discoverUsers().then(setSuggested).catch(() => {})
+    getInviteCode().then(setInviteCode).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -82,8 +104,20 @@ export default function FriendsPage() {
     return () => window.removeEventListener(PROFILE_CHANGED_EVENT, load)
   }, [load])
 
+  // Taste match needs both libraries; friends lists are short, so one read each.
   useEffect(() => {
-    if (query.trim().length < 2) { setResults([]); setSearching(false); return }
+    if (friends.length === 0) return
+    let alive = true
+    getAllEntries().then(async (mine) => {
+      const pairs = await Promise.all(friends.map(async (f) => [f.user_id, tasteMatch(mine, await getFriendEntries(f.user_id))] as const))
+      if (alive) setMatches(new Map(pairs))
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [friends])
+
+  // Three letters before anything is asked: the search finds people, it does not list them.
+  useEffect(() => {
+    if (query.trim().length < 3) { setResults([]); setSearching(false); return }
     const s = ++seq.current
     setSearching(true)
     const t = setTimeout(async () => {
@@ -91,51 +125,48 @@ export default function FriendsPage() {
         const r = await searchUsers(query.trim())
         if (s === seq.current) { setResults(r); setSearching(false) }
       } catch { if (s === seq.current) setSearching(false) }
-    }, 350)
+    }, 300)
     return () => clearTimeout(t)
   }, [query])
 
-  async function add(u: UserRef) {
-    setMsg(null)
-    try {
-      await sendFriendRequest(u.user_id)
-      setRequested((prev) => new Set(prev).add(u.user_id))
-      load()
-    } catch (e) { setMsg((e as Error).message) }
+  const inviteUrl = inviteCode && typeof window !== 'undefined' ? `${window.location.origin}/friends?invite=${inviteCode}` : ''
+
+  async function copyInvite() {
+    if (!inviteUrl) return
+    try { await navigator.clipboard.writeText(inviteUrl); success('Invite link copied') }
+    catch { toastError('Could not copy. Select the link and copy it yourself.') }
+  }
+  async function shareInvite() {
+    if (!inviteUrl) return
+    try { await navigator.share({ title: 'Join me on Hobbylog', text: 'Track what you play, watch, read and make, and see what I am into.', url: inviteUrl }) }
+    catch { /* closing the share sheet is not an error */ }
   }
 
+  async function add(u: UserRef) {
+    try { await sendFriendRequest(u.user_id); setRequested((p) => new Set(p).add(u.user_id)); load() }
+    catch (e) { toastError((e as Error).message) }
+  }
   async function respond(id: string, accept: boolean) { await respondToRequest(id, accept); load() }
-  async function unfriend(id: string, name: string) {
+  async function unfriend(f: FriendView) {
     if (!(await confirm({
-      title: `Remove ${name} as a friend?`,
-      body: 'You will stop seeing each other\u2019s libraries. You can send a new request later.',
+      title: `Remove ${f.username} as a friend?`,
+      body: 'You stop seeing each other\u2019s libraries and activity. You can send a new request later.',
       confirmLabel: 'Remove Friend',
       danger: true,
     }))) return
-    await removeFriend(id); load()
+    await removeFriend(f.id); load()
   }
-
   async function unsend(r: FriendView) {
-    setMsg(null)
     try {
       await cancelFriendRequest(r.id)
-      // Drop it from the just-requested set too, so the ADD button comes back
-      // rather than the row staying stuck on PENDING.
-      setRequested((prev) => { const next = new Set(prev); next.delete(r.user_id); return next })
+      setRequested((p) => { const n = new Set(p); n.delete(r.user_id); return n })
       load()
-    } catch (e) { setMsg((e as Error).message) }
+    } catch (e) { toastError((e as Error).message) }
   }
 
-  const knownIds = new Set<string>([
-    ...friends.map((f) => f.user_id),
-    ...incoming.map((f) => f.user_id),
-    ...outgoing.map((f) => f.user_id),
-  ])
-
-  // Empty box: a directory of everyone else, minus anyone already in your
-  // network (they have their own section). Two characters in, it becomes search.
-  const browsing = query.trim().length >= 2
-  const shown = browsing ? results : suggested.filter((u) => !knownIds.has(u.user_id))
+  const knownIds = useMemo(() => new Set([...friends, ...incoming, ...outgoing].map((f) => f.user_id)), [friends, incoming, outgoing])
+  const news = feed.filter(({ entry }) => NEWS.has(entry.status))
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   if (selected) {
     return (
@@ -145,143 +176,212 @@ export default function FriendsPage() {
     )
   }
 
-  const person = (key: string, url: string | null, name: string, actions: React.ReactNode, muted = false) => (
-    <li key={key} className="friend-row">
-      <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-        <Avatar url={url} name={name} />
-        <span style={{ fontSize: 15, fontWeight: 500, color: muted ? 'var(--text-mid)' : 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
-      </span>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>{actions}</span>
-    </li>
+  const open = (f: { user_id: string; username: string; avatar_url: string | null }, entryId?: string) =>
+    setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url, entryId })
+
+  const relation = (u: UserRef) => {
+    if (friends.some((f) => f.user_id === u.user_id)) return <span className="muted small">Friends</span>
+    if (knownIds.has(u.user_id) || requested.has(u.user_id)) return <span className="muted small">Requested</span>
+    return <button type="button" className="btn btn-sm" onClick={() => add(u)}><UserPlus size={14} aria-hidden="true" /> Add</button>
+  }
+
+  const inviteCard = (
+    <section className="card invite-card" aria-labelledby="invite-title">
+      <h2 id="invite-title" className="card-title">Invite a friend</h2>
+      <p className="hint" style={{ margin: '4px 0 12px' }}>
+        Send your link to anyone. When they open it and sign in, or sign up first, you are friends straight away.
+      </p>
+      <div className="invite-link">
+        <input className="input" readOnly value={inviteUrl || 'Making your link…'} aria-label="Your invite link" onFocus={(e) => e.currentTarget.select()} />
+        <button type="button" className="btn" onClick={copyInvite} disabled={!inviteUrl}><Link2 size={16} aria-hidden="true" /> Copy</button>
+        {canShare && <button type="button" className="btn btn-primary" onClick={shareInvite} disabled={!inviteUrl}><Share2 size={16} aria-hidden="true" /> Share</button>}
+      </div>
+      {myHandle && <p className="hint" style={{ marginTop: 10 }}>Friends can also search for you as <strong style={{ color: 'var(--text-hi)' }}>{myHandle}</strong>.</p>}
+    </section>
   )
 
   return (
     <div className="page narrow">
-      <div className="page-head"><h1 className="page-title">Friends</h1></div>
-
-      {/* Your handle: friends search by this exact username */}
-      <section className="card" aria-labelledby="handle-title" style={{ marginBottom: 16 }}>
-        <h2 id="handle-title" className="label" style={{ margin: '0 0 4px' }}>Friends find you as</h2>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-hi)' }}>{myHandle || 'No username yet'}</span>
-          <Link href="/settings" className="link-btn">Change it in Settings</Link>
+      <div className="page-head">
+        <h1 className="page-title">Friends</h1>
+        <div className="page-actions">
+          <button type="button" className="btn" onClick={() => setTab('find')}><UserPlus size={16} aria-hidden="true" /> Find Friends</button>
         </div>
-        <p className="hint" style={{ marginTop: 8 }}>
-          Share that name so friends can find you, or browse everyone on Hobbylog below. You only see someone&apos;s library once you are friends.
-        </p>
-      </section>
+      </div>
 
-      <section className="card" aria-labelledby="find-title" style={{ marginBottom: 16 }}>
-        <h2 id="find-title" className="card-title" style={{ marginBottom: 12 }}>Find people</h2>
-        <input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by username, or browse below" spellCheck={false}
-          aria-label="Search by username, or browse below" autoComplete="off" />
-        {msg && <p role="alert" style={{ fontSize: 14, color: 'var(--danger)', margin: '10px 0 0' }}>{msg}</p>}
-        <div style={{ marginTop: 12 }}>
-          {searching && results.length === 0 && <p className="hint">Searching…</p>}
-          {!searching && browsing && results.length === 0 && <p className="hint">No one by that name.</p>}
-          {shown.length > 0 && <p className="label" style={{ margin: '4px 0 2px' }}>{browsing ? 'Results' : 'On Hobbylog'}</p>}
+      {incoming.length > 0 && (
+        <section className="card" aria-labelledby="req-title" style={{ marginBottom: 20 }}>
+          <h2 id="req-title" className="card-title" style={{ marginBottom: 8 }}>
+            {incoming.length === 1 ? '1 friend request' : `${incoming.length} friend requests`}
+          </h2>
           <ul className="friend-list">
-            {shown.map((u) => {
-              const already = knownIds.has(u.user_id) || requested.has(u.user_id)
-              return person(u.user_id, u.avatar_url, u.username, already
-                ? <span className="muted small">{friends.some((f) => f.user_id === u.user_id) ? 'Friends' : 'Pending'}</span>
-                : <button type="button" className="btn btn-sm" onClick={() => add(u)}><UserPlus size={14} aria-hidden="true" /> Add</button>)
-            })}
-          </ul>
-        </div>
-      </section>
-
-      <section className="card" aria-labelledby="friends-title" style={{ marginBottom: 16 }}>
-        <h2 id="friends-title" className="card-title" style={{ marginBottom: 12 }}>Your friends <span className="muted num" style={{ fontWeight: 400 }}>{friends.length}</span></h2>
-
-        {incoming.length > 0 && (
-          <div style={{ marginBottom: 16 }}>
-            <p className="label" style={{ margin: '0 0 2px' }}>Friend requests ({incoming.length})</p>
-            <ul className="friend-list">
-              {incoming.map((r) => person(r.id, r.avatar_url, r.username, (
-                <>
+            {incoming.map((r) => (
+              <li key={r.id} className="friend-row">
+                <span className="friend-who"><Avatar url={r.avatar_url} name={r.username} /><span className="friend-name">{r.username}</span></span>
+                <span className="friend-actions">
                   <button type="button" className="btn btn-sm btn-primary" onClick={() => respond(r.id, true)}><Check size={14} aria-hidden="true" /> Accept</button>
-                  <button type="button" className="btn btn-sm" onClick={() => respond(r.id, false)}><X size={14} aria-hidden="true" /> Decline</button>
-                </>
-              )))}
-            </ul>
-          </div>
-        )}
-
-        {friends.length === 0 ? (
-          <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Users size={16} aria-hidden="true" /> No friends yet. Search a username above to send a request.</p>
-        ) : (
-          <ul className="friend-list">
-            {friends.map((f) => (
-              <li key={f.id} className="friend-row">
-                <button type="button" onClick={() => setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url })}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left', font: 'inherit' }}>
-                  <Avatar url={f.avatar_url} name={f.username} />
-                  <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--text-hi)' }}>{f.username}</span>
-                </button>
-                <span style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-                  <button type="button" className="btn btn-sm" onClick={() => setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url })}>View Library</button>
-                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => unfriend(f.id, f.username)}>Remove</button>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => respond(r.id, false)}><X size={14} aria-hidden="true" /> Decline</button>
                 </span>
               </li>
             ))}
           </ul>
-        )}
+        </section>
+      )}
 
-        {outgoing.length > 0 && (
-          <div style={{ marginTop: 16 }}>
-            <p className="label" style={{ margin: '0 0 2px' }}>Sent requests</p>
-            <ul className="friend-list">
-              {outgoing.map((r) => person(r.id, r.avatar_url, r.username, (
-                <>
-                  <span className="muted small">Pending</span>
-                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => unsend(r)} title="Take this request back" aria-label="Take this request back">
-                    <Undo2 size={14} aria-hidden="true" /> Unsend
-                  </button>
-                </>
-              ), true))}
-            </ul>
+      <div className="tabs" role="tablist" aria-label="Friends">
+        {TABS.map((t) => (
+          <button key={t} type="button" role="tab" className="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
+            {t === 'feed' ? 'Feed' : t === 'friends' ? <>Friends <span className="count">{friends.length}</span></> : 'Find People'}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'feed' && (
+        loaded && news.length === 0 ? (
+          <div className="empty">
+            <h2 className="empty-title">{friends.length ? 'Quiet so far' : 'Your feed fills up with friends'}</h2>
+            <p>{friends.length
+              ? 'When friends finish, start or drop something, it shows here with their rating and review.'
+              : 'See what friends finish, how they rated it and what they thought. Invite someone to get started.'}</p>
+            {!friends.length && <div className="empty-actions"><button type="button" className="btn btn-primary" onClick={() => setTab('find')}><UserPlus size={16} aria-hidden="true" /> Invite a Friend</button></div>}
           </div>
-        )}
-      </section>
-
-      {feed.length > 0 && (
-        <section className="card" aria-labelledby="feed-title">
-          <h2 id="feed-title" className="card-title" style={{ marginBottom: 6 }}>Recent activity</h2>
-          <ul className="friend-list">
-            {feed.map(({ entry: e, friend: f }) => {
+        ) : (
+          <ul className="feed">
+            {news.map(({ entry: e, friend: f }) => {
               const hobby = HOBBY_MAP[e.hobby_category]
+              const review = e.status === 'completed' ? reviewOf(e) : ''
               return (
-                <li key={`${e.id}-${f.user_id}`}>
-                  <button type="button" className="feed-item" onClick={() => setSelected({ id: f.user_id, username: f.username, avatar_url: f.avatar_url, entryId: e.id })} style={accentVar(hobby.accent)}>
-                    <Avatar url={f.avatar_url} name={f.username} size={34} />
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: 14, color: 'var(--text-mid)', lineHeight: 1.4 }}>
-                        <strong style={{ color: 'var(--text-hi)', fontWeight: 600 }}>{f.username}</strong> {activityVerb(e)}
-                        <span className="muted"> · {timeAgo(e.updated_at)}</span>
-                      </span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
-                        {e.cover_url
-                          // eslint-disable-next-line @next/next/no-img-element
-                          ? <img src={e.cover_url} alt="" width={26} height={38} style={{ width: 26, height: 38, objectFit: 'cover', flexShrink: 0 }} loading="lazy" decoding="async" />
-                          : <span style={{ width: 26, height: 38, background: 'var(--bg-base)', flexShrink: 0 }} />}
-                        <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</span>
-                        <span className="muted small" style={{ flexShrink: 0 }}>{statusLabelFor(HOBBY_MAP[e.hobby_category as keyof typeof HOBBY_MAP], e.status)}</span>
-                        {e.hobby_category === 'games' && e.status === 'in_progress' && (e.progress_current ?? 0) > 0 && (
-                          <span className="muted small" style={{ flexShrink: 0 }}>· {e.progress_current}h</span>
-                        )}
+                <li key={`${e.id}-${f.user_id}`} className="feed-post" style={accentVar(hobby?.accent ?? '#a577f2')}>
+                  <div className="feed-head">
+                    <button type="button" className="feed-who" onClick={() => open(f)}>
+                      <Avatar url={f.avatar_url} name={f.username} size={32} />
+                      <span><strong>{f.username}</strong> {activityVerb(e)}</span>
+                    </button>
+                    <span className="muted small">{timeAgo(e.updated_at)}</span>
+                  </div>
+                  <button type="button" className="feed-body" onClick={() => open(f, e.id)}>
+                    <span className="feed-cover">
+                      {e.cover_url
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={e.cover_url} alt="" loading="lazy" decoding="async" />
+                        : <span className="ink">{e.title.slice(0, 1)}</span>}
+                    </span>
+                    <span className="feed-text">
+                      <span className="feed-title">{e.title}</span>
+                      <span className="feed-meta">
+                        <span className="tag">{hobby?.label ?? e.hobby_category}</span>
                         {e.status === 'completed' && e.rating != null && (
-                          <span className="ink small" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, flexShrink: 0 }}><Star size={12} aria-hidden="true" style={{ fill: 'currentColor' }} /> {e.rating}</span>
+                          <span className="feed-rating"><Star size={13} aria-hidden="true" /> <span className="num">{e.rating}<span className="muted">/10</span></span></span>
                         )}
                       </span>
+                      {review && <span className="review-quote">{review}</span>}
                     </span>
                   </button>
                 </li>
               )
             })}
           </ul>
-        </section>
+        )
+      )}
+
+      {tab === 'friends' && (
+        <>
+          {friends.length === 0 ? (
+            <div className="empty">
+              <h2 className="empty-title">No friends yet</h2>
+              <p>Invite someone with your link, or search for them by name.</p>
+              <div className="empty-actions"><button type="button" className="btn btn-primary" onClick={() => setTab('find')}><UserPlus size={16} aria-hidden="true" /> Find Friends</button></div>
+            </div>
+          ) : (
+            <ul className="friend-cards">
+              {friends.map((f) => (
+                <li key={f.id} className="friend-card">
+                  <button type="button" className="friend-open" onClick={() => open(f)}>
+                    <Avatar url={f.avatar_url} name={f.username} size={44} />
+                    <span style={{ minWidth: 0 }}>
+                      <span className="friend-name">{f.username}</span>
+                      <span className="friend-sub">{matchLine(matches.get(f.user_id))}</span>
+                    </span>
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => unfriend(f)}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {outgoing.length > 0 && (
+            <section style={{ marginTop: 28 }} aria-labelledby="sent-title">
+              <h2 id="sent-title" className="section-title" style={{ marginBottom: 8 }}>Waiting on them</h2>
+              <ul className="friend-list">
+                {outgoing.map((r) => (
+                  <li key={r.id} className="friend-row">
+                    <span className="friend-who"><Avatar url={r.avatar_url} name={r.username} /><span className="friend-name muted">{r.username}</span></span>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => unsend(r)}><Undo2 size={14} aria-hidden="true" /> Take Back</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+
+      {tab === 'find' && (
+        <div className="find-people">
+          {inviteCard}
+
+          <section className="card" aria-labelledby="search-title">
+            <h2 id="search-title" className="card-title" style={{ marginBottom: 10 }}>Search by name</h2>
+            <input className="input" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="At least 3 letters of their username"
+              aria-label="Search by username" autoComplete="off" spellCheck={false} />
+            <div aria-live="polite">
+              {query.trim().length > 0 && query.trim().length < 3 && <p className="hint" style={{ marginTop: 10 }}>Keep typing: 3 letters or more.</p>}
+              {searching && results.length === 0 && <p className="hint" style={{ marginTop: 10 }}>Searching…</p>}
+              {!searching && query.trim().length >= 3 && results.length === 0 && <p className="hint" style={{ marginTop: 10 }}>No one by that name. Send them your invite link instead.</p>}
+            </div>
+            {results.length > 0 && (
+              <ul className="friend-list" style={{ marginTop: 8 }}>
+                {results.map((u) => (
+                  <li key={u.user_id} className="friend-row">
+                    <span className="friend-who"><Avatar url={u.avatar_url} name={u.username} /><span className="friend-name">{u.username}</span></span>
+                    {relation(u)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="card" aria-labelledby="sugg-title">
+            <h2 id="sugg-title" className="card-title" style={{ marginBottom: 4 }}>Friends of your friends</h2>
+            {suggestions.length === 0 ? (
+              <p className="hint" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Users size={16} aria-hidden="true" /> {friends.length ? 'No one new through your friends right now.' : 'People your friends know show up here once you have friends.'}
+              </p>
+            ) : (
+              <ul className="friend-list">
+                {suggestions.map((u) => (
+                  <li key={u.user_id} className="friend-row">
+                    <span className="friend-who">
+                      <Avatar url={u.avatar_url} name={u.username} />
+                      <span style={{ minWidth: 0 }}>
+                        <span className="friend-name">{u.username}</span>
+                        <span className="friend-sub">{u.mutual === 1 ? '1 mutual friend' : `${u.mutual} mutual friends`}</span>
+                      </span>
+                    </span>
+                    {relation(u)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       )}
     </div>
+  )
+}
+
+export default function FriendsPage() {
+  return (
+    <Suspense fallback={<div className="page narrow" />}>
+      <FriendsInner />
+    </Suspense>
   )
 }

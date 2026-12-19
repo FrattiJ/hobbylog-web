@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { Home, Sparkles, Plus, Clock, Menu, Search } from 'lucide-react'
@@ -14,13 +14,14 @@ import WhatsNew from './WhatsNew'
 import QuickAddPanel from './QuickAddPanel'
 import QuickLogModal from './QuickLogModal'
 import { lockScroll } from './ui/viewport'
+import { useToast } from './Toast'
 import Logo from './Logo'
 import { HobbyContext } from './HobbyContext'
 import { QuickActionsContext } from './QuickActions'
 import { hasUnseenChangelog, markChangelogSeen } from '@/lib/changelog'
 import { HOBBIES } from '@/lib/hobbies'
 import { setReadingPace } from '@/lib/hours'
-import { getProfile, setEnabledHobbies, completeOnboarding, PROFILE_CHANGED_EVENT, type WebProfile } from '@/lib/db'
+import { getProfile, setEnabledHobbies, completeOnboarding, acceptInvite, PROFILE_CHANGED_EVENT, type WebProfile } from '@/lib/db'
 import { getTheme, applyTheme, getDisplaySize, applyDisplaySize } from '@/lib/theme'
 import type { HobbyCategory } from '@/types/database'
 
@@ -30,7 +31,12 @@ function typingInto(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
 }
 
+const INVITE_KEY = 'hobbylog:invite'
+
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
+  const toast = useToast()
+  const toastRef = useRef(toast)
+  useEffect(() => { toastRef.current = toast }, [toast])
   const router = useRouter()
   const pathname = usePathname()
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -49,6 +55,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [logFor, setLogFor] = useState<string | null>(null)
 
   useEffect(() => {
+    // An invite link (/friends?invite=CODE) is kept until someone is signed in,
+    // so it survives signing up first.
+    const invite = new URLSearchParams(window.location.search).get('invite')
+    if (invite) localStorage.setItem(INVITE_KEY, invite)
     applyTheme(getTheme())
     applyDisplaySize(getDisplaySize())
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true) })
@@ -75,9 +85,21 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (!session) { setProfile(null); setProfileReady(false); return }
     loadProfile()
+    const invite = localStorage.getItem(INVITE_KEY)
+    if (invite) {
+      localStorage.removeItem(INVITE_KEY)
+      acceptInvite(invite)
+        .then((name) => {
+          if (!name) return
+          toastRef.current.success(`You and ${name} are now friends`)
+          router.push('/friends')
+          window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT))
+        })
+        .catch(() => toastRef.current.error('That invite link did not work. Ask for a new one.'))
+    }
     window.addEventListener(PROFILE_CHANGED_EVENT, loadProfile)
     return () => window.removeEventListener(PROFILE_CHANGED_EVENT, loadProfile)
-  }, [session, loadProfile])
+  }, [session, loadProfile, router])
 
   useEffect(() => { setDrawerOpen(false) }, [pathname])
 

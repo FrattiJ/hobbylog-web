@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { reviewOf } from '@/lib/review'
+import { titleKey, tasteMatch } from '@/lib/social'
 import { ArrowLeft, Star, Plus, Check } from 'lucide-react'
 import { getFriendEntries, getAllEntries, addToMyBacklog } from '@/lib/db'
 import { HOBBY_MAP, HOBBIES, STATUS_LABELS, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
@@ -13,10 +14,7 @@ import ListFooter from './ListFooter'
 import { getFriendLists, type HobbyList } from '@/lib/lists'
 import { accentVar } from './ui/accent'
 
-function norm(t: string): string { return t.toLowerCase().replace(/[™®©]/g, '').trim() }
-function keyOf(e: Entry): string {
-  return e.external_source && e.external_id ? `id:${e.external_source}:${e.external_id}` : `t:${e.hobby_category}:${norm(e.title)}`
-}
+const keyOf = titleKey
 
 type SortKey = 'recent' | 'rating' | 'title'
 
@@ -65,7 +63,7 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
       toastSuccess(`Added “${e.title}” to your backlog`)
     } catch {
       setAdded((prev) => { const n = new Set(prev); n.delete(keyOf(e)); return n }) // roll back the optimistic mark
-      toastError(`Couldn’t add “${e.title}” — try again`)
+      toastError(`Could not add “${e.title}”. Try again.`)
     }
   }
 
@@ -73,6 +71,7 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
   const inProgress = entries.filter((e) => e.status === 'in_progress').length
   const backlog = entries.filter((e) => e.status === 'backlog').length
   const commonCount = entries.filter(iHave).length
+  const match = tasteMatch([...mine.values()], entries)
   const hobbiesPresent = HOBBIES.filter((h) => entries.some((e) => e.hobby_category === h.id))
 
   // An open list narrows the library to its entries and puts them in its order.
@@ -130,6 +129,11 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
       </div>
 
       <dl className="figures" style={{ marginBottom: 20 }}>
+        <div>
+          <dt>Taste match</dt>
+          <dd>{match.pct != null ? `${match.pct}%` : 'Not yet'}</dd>
+          <span className="fig-note">{match.pct != null ? `From ${match.shared} titles you both rated` : `Needs 3 titles you both rated`}</span>
+        </div>
         {stat(entries.length, 'Tracked')}
         {stat(completed, 'Completed')}
         {stat(inProgress, 'In progress')}

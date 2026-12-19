@@ -313,12 +313,28 @@ export async function searchUsers(q: string): Promise<UserRef[]> {
   return (data ?? []) as UserRef[]
 }
 
-// Everyone else on the app, newest first. Search only ever answered a handle you
-// already knew, so this is what the Friends page shows before you type anything.
-export async function discoverUsers(limit = 24): Promise<UserRef[]> {
-  const { data, error } = await supabase.rpc('discover_users', { limit_n: limit })
+// People your friends are friends with, most mutual friends first (migration 0018).
+export interface Suggestion extends UserRef { mutual: number }
+export async function friendSuggestions(): Promise<Suggestion[]> {
+  const { data, error } = await supabase.rpc('friend_suggestions')
   if (error) throw error
-  return (data ?? []) as UserRef[]
+  return (data ?? []) as Suggestion[]
+}
+
+/** The code in your invite link. */
+export async function getInviteCode(): Promise<string | null> {
+  const userId = await currentUserId()
+  const { data, error } = await supabase.from('web_profile').select('invite_code').eq('user_id', userId).maybeSingle()
+  if (error) throw error
+  return (data?.invite_code as string | null) ?? null
+}
+
+/** Follow someone's invite link: you are friends at once. Null for a bad or own code. */
+export async function acceptInvite(code: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('accept_invite', { p_code: code })
+  if (error) throw error
+  const row = (data as Array<{ username: string | null }> | null)?.[0]
+  return row ? row.username ?? 'your friend' : null
 }
 
 async function usernamesFor(ids: string[]): Promise<Map<string, { username: string; avatar_url: string | null }>> {
