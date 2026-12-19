@@ -6,10 +6,11 @@ import { UserPlus, Check, X, Undo2, Star, Link2, Share2, Users } from 'lucide-re
 import {
   searchUsers, friendSuggestions, sendFriendRequest, listFriends, listIncomingRequests,
   listOutgoingRequests, respondToRequest, removeFriend, cancelFriendRequest,
-  getProfile, getFriendsFeed, getFriendEntries, getAllEntries, getInviteCode, PROFILE_CHANGED_EVENT,
+  getProfile, getFriendsFeed, getFriendEntries, getAllEntries, getInviteCode, resetInviteCode, PROFILE_CHANGED_EVENT,
   type UserRef, type FriendView, type FeedItem, type Suggestion,
 } from '@/lib/db'
 import { HOBBY_MAP } from '@/lib/hobbies'
+import { formatDay, todayIso } from '@/lib/format'
 import { reviewOf } from '@/lib/review'
 import { tasteMatch, type TasteMatch } from '@/lib/social'
 import { oneOf, useUrlParams } from '@/lib/urlState'
@@ -33,6 +34,18 @@ function activityVerb(e: Entry): string {
   if (e.hobby_category === 'movies' || e.hobby_category === 'tv') return 'started watching'
   if (e.hobby_category === 'books') return 'started reading'
   return 'started'
+}
+
+// When it happened: the finish or start date where there is one, since an
+// entry's last edit can be a progress log months after it started.
+function when(e: Entry): string {
+  const day = e.status === 'completed' ? e.date_completed : e.status === 'in_progress' ? e.date_started : null
+  if (!day) return timeAgo(e.updated_at)
+  const days = Math.round((Date.parse(todayIso()) - Date.parse(day)) / 86400000)
+  if (days <= 0) return 'today'
+  if (days === 1) return 'yesterday'
+  if (days < 7) return `${days}d ago`
+  return formatDay(day)
 }
 
 function timeAgo(iso: string): string {
@@ -136,6 +149,15 @@ function FriendsInner() {
     try { await navigator.clipboard.writeText(inviteUrl); success('Invite link copied') }
     catch { toastError('Could not copy. Select the link and copy it yourself.') }
   }
+  async function newInvite() {
+    if (!(await confirm({
+      title: 'Make a new invite link?',
+      body: 'Your current link stops working, so anyone it was forwarded to can no longer use it. Friends you already have stay friends.',
+      confirmLabel: 'Make New Link',
+    }))) return
+    try { setInviteCode(await resetInviteCode()); success('New invite link ready') }
+    catch { toastError('Could not make a new link. Try again.') }
+  }
   async function shareInvite() {
     if (!inviteUrl) return
     try { await navigator.share({ title: 'Join me on Hobbylog', text: 'Track what you play, watch, read and make, and see what I am into.', url: inviteUrl }) }
@@ -196,7 +218,10 @@ function FriendsInner() {
         <button type="button" className="btn" onClick={copyInvite} disabled={!inviteUrl}><Link2 size={16} aria-hidden="true" /> Copy</button>
         {canShare && <button type="button" className="btn btn-primary" onClick={shareInvite} disabled={!inviteUrl}><Share2 size={16} aria-hidden="true" /> Share</button>}
       </div>
-      {myHandle && <p className="hint" style={{ marginTop: 10 }}>Friends can also search for you as <strong style={{ color: 'var(--text-hi)' }}>{myHandle}</strong>.</p>}
+      <p className="hint" style={{ marginTop: 10 }}>
+        {myHandle && <>Friends can also search for you as <strong style={{ color: 'var(--text-hi)' }}>{myHandle}</strong>. </>}
+        Shared it too widely? <button type="button" className="link-btn" onClick={newInvite} disabled={!inviteUrl}>Make a new link</button>
+      </p>
     </section>
   )
 
@@ -257,7 +282,7 @@ function FriendsInner() {
                       <Avatar url={f.avatar_url} name={f.username} size={32} />
                       <span><strong>{f.username}</strong> {activityVerb(e)}</span>
                     </button>
-                    <span className="muted small">{timeAgo(e.updated_at)}</span>
+                    <span className="muted small">{when(e)}</span>
                   </div>
                   <button type="button" className="feed-body" onClick={() => open(f, e.id)}>
                     <span className="feed-cover">

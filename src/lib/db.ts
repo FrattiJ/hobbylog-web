@@ -329,6 +329,15 @@ export async function getInviteCode(): Promise<string | null> {
   return (data?.invite_code as string | null) ?? null
 }
 
+/** A fresh invite code; the old link stops working. Friends you have stay friends. */
+export async function resetInviteCode(): Promise<string> {
+  const userId = await currentUserId()
+  const code = crypto.randomUUID().replace(/-/g, '').slice(0, 12)
+  const { error } = await supabase.from('web_profile').update({ invite_code: code }).eq('user_id', userId)
+  if (error) throw error
+  return code
+}
+
 /** Follow someone's invite link: you are friends at once. Null for a bad or own code. */
 export async function acceptInvite(code: string): Promise<string | null> {
   const { data, error } = await supabase.rpc('accept_invite', { p_code: code })

@@ -79,47 +79,55 @@ export function catalogHours(input: CatalogLength): number | null {
 //                 remaining") and completed ("hours finished") estimates.
 // basis 'spent' — time consumed so far: TV counts episodes watched, books count pages
 //                 read. Games and movies use full length (no minute-level progress).
-export function calcHours(items: Entry[], whole: 'full' | 'spent'): number {
+export function calcHours(items: Entry[], basis: 'full' | 'spent'): number {
   let total = 0
   for (const e of items) {
     // Something finished was read, watched or played in full, even when an
-    // import left its progress at zero.
-    const basis = whole === 'spent' && e.status === 'completed' ? 'full' : whole
-    if (e.hobby_category === 'games') {
-      // progress_current holds actual hours played (Steam sync / manual). That's
-      // the truth when present; fall back to the time-to-beat estimate for
-      // unplayed games. 'spent' = time actually put in; 'full' prefers real hours.
-      const played = Number(e.progress_current) || 0
-      const ttb = Number(e.metadata?.time_to_beat) || 0
-      total += basis === 'spent' ? played : (played > 0 ? played : ttb)
-    } else if (e.hobby_category === 'movies' && e.progress_total) {
-      // Runtime and minutes watched are both in minutes.
-      total += basis === 'full'
-        ? e.progress_total / 60
-        : Math.min(e.progress_total, Number(e.progress_current) || 0) / 60
-    } else if (e.hobby_category === 'tv') {
-      const episodes = basis === 'full' ? e.progress_total : e.progress_current
-      if (episodes) {
-        const minPerEp = (e.metadata?.episode_runtime as number) || 22
-        total += (episodes * minPerEp) / 60
-      }
-    } else if (e.hobby_category === 'books') {
-      if (e.book_subtype === 'audiobook') {
-        // Audiobooks are minutes on both sides: progress_total is the listening
-        // length, progress_current the minutes listened. Prefer Audible's real
-        // runtime over the stored total, and fall back to a page-based estimate
-        // for the older OpenLibrary rows that have neither.
-        const realMin = Number(e.metadata?.audio_runtime_min) || Number(e.progress_total) || 0
-        const fullH = realMin > 0 ? realMin / 60 : bookHours(e, Number(e.progress_total) || 0)
-        total += basis === 'full' ? fullH : Math.min(fullH, (Number(e.progress_current) || 0) / 60)
-      } else {
-        // Reading/manga/comics: estimate from page/chapter counts.
-        const count = basis === 'full' ? Number(e.progress_total) || 0 : Number(e.progress_current) || 0
-        total += bookHours(e, count)
-      }
-    }
+    // import left its progress at zero; and when its total was never filled
+    // in, what was logged still counts.
+    total += basis === 'spent' && e.status === 'completed'
+      ? Math.max(hoursOf(e, 'full'), hoursOf(e, 'spent'))
+      : hoursOf(e, basis)
   }
   return Math.round(total * 10) / 10
+}
+
+function hoursOf(e: Entry, basis: 'full' | 'spent'): number {
+  let total = 0
+  if (e.hobby_category === 'games') {
+    // progress_current holds actual hours played (Steam sync / manual). That's
+    // the truth when present; fall back to the time-to-beat estimate for
+    // unplayed games. 'spent' = time actually put in; 'full' prefers real hours.
+    const played = Number(e.progress_current) || 0
+    const ttb = Number(e.metadata?.time_to_beat) || 0
+    total += basis === 'spent' ? played : (played > 0 ? played : ttb)
+  } else if (e.hobby_category === 'movies' && e.progress_total) {
+    // Runtime and minutes watched are both in minutes.
+    total += basis === 'full'
+      ? e.progress_total / 60
+      : Math.min(e.progress_total, Number(e.progress_current) || 0) / 60
+  } else if (e.hobby_category === 'tv') {
+    const episodes = basis === 'full' ? e.progress_total : e.progress_current
+    if (episodes) {
+      const minPerEp = (e.metadata?.episode_runtime as number) || 22
+      total += (episodes * minPerEp) / 60
+    }
+  } else if (e.hobby_category === 'books') {
+    if (e.book_subtype === 'audiobook') {
+      // Audiobooks are minutes on both sides: progress_total is the listening
+      // length, progress_current the minutes listened. Prefer Audible's real
+      // runtime over the stored total, and fall back to a page-based estimate
+      // for the older OpenLibrary rows that have neither.
+      const realMin = Number(e.metadata?.audio_runtime_min) || Number(e.progress_total) || 0
+      const fullH = realMin > 0 ? realMin / 60 : bookHours(e, Number(e.progress_total) || 0)
+      total += basis === 'full' ? fullH : Math.min(fullH, (Number(e.progress_current) || 0) / 60)
+    } else {
+      // Reading/manga/comics: estimate from page/chapter counts.
+      const count = basis === 'full' ? Number(e.progress_total) || 0 : Number(e.progress_current) || 0
+      total += bookHours(e, count)
+    }
+  }
+  return total
 }
 
 // Like calcHours, but manual hobbies (projects/fitness/art) — which have no
