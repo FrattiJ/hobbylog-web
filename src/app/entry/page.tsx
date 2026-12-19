@@ -19,10 +19,18 @@ function EntryInner() {
 
   useEffect(() => { load() }, [load])
 
-  if (loading) return <div style={{ padding: 40, fontFamily: 'var(--font-body)', color: 'var(--text-dim)', letterSpacing: '0.08em' }}>Loading…</div>
-  if (!entry) return <div style={{ padding: 40, fontFamily: 'var(--font-body)', color: 'var(--text-dim)' }}>Entry not found.</div>
+  if (loading) return <div className="page muted" aria-busy="true">Loading…</div>
+  if (!entry) return (
+    <div className="page medium">
+      <div className="empty">
+        <h1 className="empty-title">That entry is not here</h1>
+        <p>It may have been deleted, or the link is missing part of its address.</p>
+        <div className="empty-actions"><button type="button" className="btn" onClick={() => router.push('/dashboard')}>Go Home</button></div>
+      </div>
+    </div>
+  )
 
-  return <EntryDetail entry={entry} onBack={() => router.push(`/${entry.hobby_category}`)} onChanged={load} />
+  return <EntryDetail key={entry.id} entry={entry} onBack={() => router.push(`/${entry.hobby_category}`)} onChanged={load} />
 }
 
 export default function EntryPage() {

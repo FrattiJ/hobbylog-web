@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { sharedReviewOf } from '@/lib/review'
 import { ArrowLeft, Star, Plus, Check } from 'lucide-react'
 import { getFriendEntries, getAllEntries, addToMyBacklog } from '@/lib/db'
 import { HOBBY_MAP, HOBBIES, STATUS_LABELS, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
@@ -211,9 +212,9 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
                     <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.02em', border: '1px solid var(--border-dim)', padding: '1px 5px' }}>You {mineRating} · Them {e.rating}</span>
                   )}
                 </div>
-                {e.status === 'completed' && e.notes && (
+                {sharedReviewOf(e) && (
                   <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.5, margin: '6px 0 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                    &ldquo;{e.notes}&rdquo;
+                    &ldquo;{sharedReviewOf(e)}&rdquo;
                   </p>
                 )}
               </div>

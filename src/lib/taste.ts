@@ -1,4 +1,5 @@
 import type { Entry, HobbyCategory } from '@/types/database'
+import { sharedReviewOf } from './review'
 import { calcHours } from './hours'
 import type { SessionActivity } from './db'
 
@@ -492,7 +493,7 @@ function buildPace(entries: Entry[], activity: SessionActivity): TasteProfile['p
 function buildLengthSensitivity(entries: Entry[]): number {
   let complaints = 0, praise = 0
   for (const e of entries) {
-    const text = e.notes
+    const text = sharedReviewOf(e)
     if (!text || text.length < 12) continue
     if (PACING_COMPLAINT.test(text)) complaints++
     if (PACING_PRAISE.test(text)) praise++

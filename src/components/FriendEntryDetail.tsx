@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { sharedReviewOf } from '@/lib/review'
 import { ArrowLeft, Star, Plus, Check, X } from 'lucide-react'
 import { getPhotosByEntry, type Photo } from '@/lib/db'
 import { HOBBY_MAP, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
@@ -157,13 +158,17 @@ export default function FriendEntryDetail({ entry, username, iHave, myRating, on
             </div>
           ) : null)}
 
-          {/* Review */}
-          {entry.notes && (
-            <div>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 8px' }}>{hobby?.recipe ? 'Notes for Next Time' : 'Review'}</p>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>{entry.notes}</p>
-            </div>
-          )}
+          {/* Their review, or a recipe's notes for next time. Running notes
+              on anything else stay with their owner. */}
+          {(() => {
+            const text = hobby?.recipe ? entry.notes?.trim() : sharedReviewOf(entry)
+            return text ? (
+              <div>
+                <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 8px' }}>{hobby?.recipe ? 'Notes for Next Time' : 'Review'}</p>
+                <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>{text}</p>
+              </div>
+            ) : null
+          })()}
 
           {/* Photos */}
           {photos.length > 0 && (

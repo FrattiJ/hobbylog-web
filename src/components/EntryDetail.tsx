@@ -1,31 +1,47 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Star, Trash2, ArrowLeft, Save, Image as ImageIcon, Pencil, FileText, Eye, EyeOff, RotateCcw, X } from 'lucide-react'
-import { HOBBY_MAP, BOOK_SUBTYPE_MAP, STATUS_COLORS, statusesFor, statusLabelFor } from '@/lib/hobbies'
-import { readRecipe, recipeMetadata, type RecipeData } from '@/lib/recipe'
-import RecipeView from './RecipeView'
-import RecipeFields from './RecipeFields'
-import { updateEntry, deleteEntry, refetchDetails, type WebEntry } from '@/lib/entries'
-import { getSessionsByEntry, insertSession, deleteSession, getPhotosByEntry, getCommunityStats, normalizeBacklogPriorities, type Photo, type CommunityStats } from '@/lib/db'
-import PhotoGallery from './PhotoGallery'
-import { compressImage } from '@/lib/image'
-import { searchTypeFor, computeTVProgress, searchCatalog, type CatalogHit } from '@/lib/search'
-import { useIsMobile } from '@/lib/useIsMobile'
-import ProjectChecklist, { type ChecklistItem } from './ProjectChecklist'
-import { useToast } from './Toast'
-import type { HobbyCategory, Session } from '@/types/database'
-import { formatDay, todayIso, isoDayOf, dayToTimestamp } from '@/lib/format'
-import { useConfirm } from '@/components/ConfirmDialog'
-import { pastFinishesOf, sortPast, ordinal, type PastFinish } from '@/lib/finishes'
-import EntryLists from './EntryLists'
-import { logsByPosition, positionLabel, readBetween } from '@/lib/position'
 import Link from 'next/link'
+import { ArrowLeft, Clock, Pencil, RotateCcw } from 'lucide-react'
+import { HOBBY_MAP, BOOK_SUBTYPE_MAP, STATUS_COLORS, statusesFor, statusLabelFor, type HobbyConfig, type BookSubtypeConfig } from '@/lib/hobbies'
+import { readRecipe, recipeMetadata, type RecipeData } from '@/lib/recipe'
+import { updateEntry, patchEntryMetadata, type WebEntry } from '@/lib/entries'
+import { getSessionsByEntry, deleteSession, getPhotosByEntry, getCommunityStats, normalizeBacklogPriorities, type Photo, type CommunityStats } from '@/lib/db'
+import { computeTVProgress } from '@/lib/search'
+import { formatDay, todayIso, isoDayOf } from '@/lib/format'
+import { pastFinishesOf, sortPast } from '@/lib/finishes'
+import { logsByPosition, positionLabel } from '@/lib/position'
 import { readingPace, readingMinutes, DEFAULT_READ_SEC_PER_PAGE } from '@/lib/hours'
 import { fmtDuration } from '@/lib/windows'
+import { reviewOf } from '@/lib/review'
+import type { HobbyCategory, Session } from '@/types/database'
+import RecipeView from './RecipeView'
+import RecipeFields from './RecipeFields'
+import PhotoGallery from './PhotoGallery'
+import ProjectChecklist, { type ChecklistItem } from './ProjectChecklist'
+import EntryLists from './EntryLists'
+import { useToast } from './Toast'
+import { useConfirm } from './ConfirmDialog'
+import { accentVar } from './ui/accent'
+import { useAutosave, SaveIndicator, NumberField, type SaveState } from './entry/fields'
+import { LogPanel, SessionHistory, type LogResult } from './entry/SessionLog'
+import EditDetailsDialog from './entry/EditDetailsDialog'
+import { CoverArt, EntryFacts, Community } from './entry/CoverPanel'
 
-const ACCENT = '#a577f2'
-const META_KEYS = ['genres', 'platforms', 'author', 'narrator', 'publisher', 'rating', 'release_year', 'director', 'studios', 'developers', 'publishers', 'networks', 'creator', 'streaming'] as const
+const numOrNull = (v: unknown): number | null => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v))
+const checklistOf = (e: WebEntry): ChecklistItem[] => (Array.isArray(e.metadata?.checklist) ? (e.metadata!.checklist as ChecklistItem[]) : [])
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()
+
+/** What the entry's total is called in Edit details, or null where there is no total to set. */
+function totalLabelFor(entry: WebEntry, hobby: HobbyConfig | undefined, subtype: BookSubtypeConfig | null): string | null {
+  if (!hobby || hobby.recipe || hobby.percentBased) return null
+  if (entry.hobby_category === 'games') return 'Total hours (time to beat)'
+  if (entry.hobby_category === 'movies') return 'Runtime in minutes'
+  if (entry.hobby_category === 'tv') return 'Episodes in total'
+  if (subtype?.id === 'audiobook') return 'Length in minutes'
+  if (subtype) return `${subtype.progressLabel}s in total`
+  return `Total (${hobby.progressUnit})`
+}
 
 export default function EntryDetail({ entry, onBack, onChanged }: {
   entry: WebEntry
@@ -33,51 +49,57 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   onChanged: () => void
 }) {
   const hobby = HOBBY_MAP[entry.hobby_category as HobbyCategory]
-  const accent = hobby?.accent ?? ACCENT
-  const isMobile = useIsMobile()
+  const accent = hobby?.accent ?? '#a577f2'
   const { error: toastError, success: toastSuccess } = useToast()
   const confirm = useConfirm()
 
-  const [status, setStatus] = useState(entry.status)
-  const [isPrivate, setIsPrivate] = useState(!!entry.is_private)
-  const [rating, setRating] = useState(entry.rating?.toString() ?? '')
-  const [progressCurrent, setProgressCurrent] = useState(entry.progress_current?.toString() ?? '0')
-  const [progressTotal, setProgressTotal] = useState(entry.progress_total?.toString() ?? '')
-  const [season, setSeason] = useState(entry.current_season?.toString() ?? '')
-  const [episode, setEpisode] = useState(entry.current_episode?.toString() ?? '')
-  const [checklist, setChecklist] = useState<ChecklistItem[]>(() => Array.isArray(entry.metadata?.checklist) ? (entry.metadata!.checklist as ChecklistItem[]) : [])
-  const [volumeCurrent, setVolumeCurrent] = useState(entry.metadata?.volume_current != null ? String(entry.metadata.volume_current) : '')
-  const [volumeTotal, setVolumeTotal] = useState(entry.metadata?.volume_total != null ? String(entry.metadata.volume_total) : '')
-  const [notes, setNotes] = useState(entry.notes ?? '')
-  // The three dates an entry carries. "Added" is the row's created_at shown as
-  // a day; the other two are plain dates. All three can be corrected by hand,
-  // which matters most for anything imported or logged after the fact.
-  const [dateAdded, setDateAdded] = useState(() => isoDayOf(entry.created_at))
-  const [dateStarted, setDateStarted] = useState(entry.date_started ?? '')
-  const [dateCompleted, setDateCompleted] = useState(entry.date_completed ?? '')
-  // Earlier times through, when this has been finished more than once. The
-  // dates above always describe the latest.
-  const [pastFinishes, setPastFinishes] = useState<PastFinish[]>(() => pastFinishesOf(entry))
-  const [earlierDate, setEarlierDate] = useState('')
-  const [recipe, setRecipe] = useState<RecipeData>(() => readRecipe(entry.metadata))
-  const [recipeDraft, setRecipeDraft] = useState<RecipeData | null>(null)
-  const [coverUrl, setCoverUrl] = useState(entry.cover_url ?? '')
-  const [editingCover, setEditingCover] = useState(false)
-  const [coverInput, setCoverInput] = useState('')
-  const [coverResults, setCoverResults] = useState<CatalogHit[]>([])
-  const [coverSearching, setCoverSearching] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [note, setNote] = useState<string | null>(null)
-  const coverFileRef = useRef<HTMLInputElement>(null)
+  const subtype = entry.hobby_category === 'books' && entry.book_subtype ? BOOK_SUBTYPE_MAP[entry.book_subtype as keyof typeof BOOK_SUBTYPE_MAP] ?? null : null
+  const isRecipe = !!hobby?.recipe
+  const isPercent = !!hobby?.percentBased
+  const isGame = entry.hobby_category === 'games'
+  const isTV = entry.hobby_category === 'tv'
+  const isManga = subtype?.id === 'manga'
+  const tmdbId = entry.external_source === 'tmdb' ? entry.external_id : null
+  const progUnit = subtype?.progressUnit ?? hobby?.progressUnit ?? ''
+  const canRepeat = !isRecipe && !isPercent
 
+  // What the summary edits in place. Each saves the moment it changes, and all
+  // of them follow the stored entry whenever it reloads.
+  const [status, setStatus] = useState(entry.status)
+  const [progress, setProgress] = useState(entry.progress_current ?? 0)
+  const [rating, setRating] = useState<number | null>(entry.rating)
+  const [season, setSeason] = useState<number | null>(entry.current_season)
+  const [episode, setEpisode] = useState<number | null>(entry.current_episode)
+  const [volume, setVolume] = useState<number | null>(numOrNull(entry.metadata?.volume_current))
+  const [checklist, setChecklist] = useState<ChecklistItem[]>(() => checklistOf(entry))
+  const [coverUrl, setCoverUrl] = useState(entry.cover_url ?? '')
+  const [recipe, setRecipe] = useState<RecipeData>(() => readRecipe(entry.metadata))
+  const [syncedAt, setSyncedAt] = useState(entry.updated_at)
+  if (entry.updated_at !== syncedAt) {
+    setSyncedAt(entry.updated_at)
+    setStatus(entry.status); setProgress(entry.progress_current ?? 0); setRating(entry.rating)
+    setSeason(entry.current_season); setEpisode(entry.current_episode); setVolume(numOrNull(entry.metadata?.volume_current))
+    setChecklist(checklistOf(entry)); setCoverUrl(entry.cover_url ?? ''); setRecipe(readRecipe(entry.metadata))
+  }
+  const [saveState, setSaveState] = useState<SaveState>('idle')
+  // A finish date this page filled in, so stepping back off Completed clears it.
+  const finishedHere = useRef(false)
+
+  // Notes and review are typed, so they are this page's own and save as you go.
+  const [notes, setNotes] = useState(entry.notes ?? '')
+  const [review, setReview] = useState(() => reviewOf(entry))
+  const [writingReview, setWritingReview] = useState(false)
+  const saveNotes = useCallback((v: string) => updateEntry(entry.id, { notes: v.trim() || null }), [entry.id])
+  const saveReview = useCallback(async (v: string) => { await patchEntryMetadata(entry.id, { review: v.trim() || null }) }, [entry.id])
+  const notesSave = useAutosave(notes, saveNotes)
+  const reviewSave = useAutosave(review, saveReview)
+
+  const [recipeDraft, setRecipeDraft] = useState<RecipeData | null>(null)
+  const [logOpen, setLogOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
   const [sessions, setSessions] = useState<Session[]>([])
   const [photos, setPhotos] = useState<Photo[]>([])
   const [community, setCommunity] = useState<CommunityStats | null>(null)
-  const [sHours, setSHours] = useState(''); const [sMinutes, setSMinutes] = useState('')
-  const [sProgress, setSProgress] = useState(''); const [sNotes, setSNotes] = useState('')
-  // Books log where you got to. "From" is blank until edited, meaning the
-  // entry's current position.
-  const [sFrom, setSFrom] = useState('')
 
   useEffect(() => {
     if (entry.external_source && entry.external_id) {
@@ -92,299 +114,151 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
   useEffect(() => { loadExtras() }, [loadExtras])
 
   // Movies and audiobooks measure both sides in minutes, books in pages, TV in
-  // episodes — current and total are always the same unit, so the bar is just
+  // episodes: current and total are always the same unit, so the bar is just
   // their ratio. A missing total leaves the bar off rather than inventing 100.
-  const effectiveTotal = (progressTotal ? parseFloat(progressTotal) : null)
-    || (entry.hobby_category === 'games' && entry.metadata?.time_to_beat ? Number(entry.metadata.time_to_beat) : null)
-  const progressPct = effectiveTotal ? Math.round(((parseFloat(progressCurrent) || 0) / effectiveTotal) * 100) : null
+  const effectiveTotal = entry.progress_total || (isGame && entry.metadata?.time_to_beat ? Number(entry.metadata.time_to_beat) : null)
+  const pct = isPercent ? Math.min(100, progress) : effectiveTotal ? Math.min(100, Math.round((progress / effectiveTotal) * 100)) : null
   const isCompleted = status === 'completed'
-  const canRefetch = searchTypeFor(entry.hobby_category) !== null
-  const isTV = entry.hobby_category === 'tv'
-  const tmdbId = entry.external_source === 'tmdb' ? entry.external_id : null
-  const isManga = entry.hobby_category === 'books' && entry.book_subtype === 'manga'
-  const isGameEntry = entry.hobby_category === 'games'
   // Print books: how long the rest takes at the reader's pace (Settings).
   const readEstimate = (() => {
-    if (entry.hobby_category !== 'books' || (entry.book_subtype && entry.book_subtype !== 'book') || isCompleted) return null
-    const total = parseFloat(progressTotal) || 0
-    if (!total) return null
-    const left = Math.max(0, total - (parseFloat(progressCurrent) || 0))
+    if (entry.hobby_category !== 'books' || (subtype && subtype.id !== 'book') || isCompleted || !entry.progress_total) return null
+    const left = Math.max(0, entry.progress_total - progress)
     if (!left) return null
     const perHour = Math.round((3600 / readingPace()) * 10) / 10
     return `About ${fmtDuration(readingMinutes(left))} of reading left, at ${perHour} pages an hour.`
   })()
-  // Unit for the "progress" field in the session log (pages, chapters, episodes…).
-  const progUnit = (entry.hobby_category === 'books' && entry.book_subtype
-    ? BOOK_SUBTYPE_MAP[entry.book_subtype as keyof typeof BOOK_SUBTYPE_MAP]?.progressUnit
-    : hobby?.progressUnit) ?? 'prog'
-  // Games: a session's time IS the hours played, so no separate progress field.
-  // Percent hobbies advance via the checklist; % progress makes no sense to add.
-  const isRecipe = !!hobby?.recipe
-  const showSessionProgress = !isGameEntry && !hobby?.percentBased && progUnit !== '%' && !isRecipe
-  const byPosition = showSessionProgress && logsByPosition(entry)
-  const posLabel = positionLabel(entry)
-  const isPercent = !!hobby?.percentBased
-  // Going round again is for things you watch, read or play. A recipe already
-  // counts how often it was made, and a build is finished once.
-  const canRepeat = !isRecipe && !isPercent
   // The newest session that says something: the reminder of where this stands.
   const leftOff = status === 'in_progress' ? sessions.find((s) => s.notes && s.notes.trim()) ?? null : null
+  const pastCount = pastFinishesOf(entry).length
 
-  // Earlier finishes save as they change, like the checklist: each is a small
-  // edit to the record, not part of the form above.
-  async function savePast(next: PastFinish[], extra: Partial<WebEntry> = {}) {
-    const sorted = sortPast(next)
-    await updateEntry(entry.id, { metadata: { ...(entry.metadata ?? {}), past_finishes: sorted }, ...extra })
-    setPastFinishes(sorted)
-    onChanged()
-  }
-
-  async function addEarlierFinish() {
-    if (!earlierDate || busy) return
-    if (earlierDate > todayIso()) { toastError('Dates cannot be in the future.'); return }
-    setBusy(true)
-    try { await savePast([...pastFinishes, { started: null, completed: earlierDate }]); setEarlierDate('') }
-    catch { toastError('Could not save that finish. Try again.') }
-    setBusy(false)
-  }
-
-  async function removePastFinish(index: number) {
-    const target = pastFinishes[index]
-    if (!(await confirm({
-      title: 'Remove this finish?',
-      body: `The ${target.completed ? `finish on ${formatDay(target.completed)}` : 'undated finish'} will be taken off your Shelf and out of your stats. The entry itself stays.`,
-      confirmLabel: 'Remove Finish',
-      danger: true,
-    }))) return
-    try { await savePast(pastFinishes.filter((_, i) => i !== index)) }
-    catch { toastError('Could not remove that finish. Try again.') }
-  }
-
-  // Finished it again, already: the finish on record moves to the earlier
-  // list and today becomes the latest. The date can be corrected above.
-  async function finishedAgain() {
-    if (busy) return
-    setBusy(true)
+  async function persist(patch: Partial<WebEntry>, revert: () => void, failure: string, after?: () => Promise<void>) {
+    setSaveState('saving')
     try {
-      const today = todayIso()
-      await savePast([...pastFinishes, { started: dateStarted || null, completed: dateCompleted || null }], { date_started: null, date_completed: today })
-      setDateStarted(''); setDateCompleted(today)
-      toastSuccess(`Logged another finish for ${entry.title}`)
-    } catch { toastError('Could not log that finish. Try again.') }
-    setBusy(false)
+      await updateEntry(entry.id, patch)
+      if (after) await after()
+      setSaveState('saved')
+      onChanged()
+    } catch {
+      revert()
+      setSaveState('error')
+      toastError(failure)
+    }
   }
 
-  // Going through it again from the start: the finish on record is kept, and
-  // the entry goes back to In Progress with its progress cleared. Games keep
-  // their hours, which only ever add up.
-  async function startAgain() {
-    if (busy) return
-    setBusy(true)
-    try {
-      const today = todayIso()
-      const isGame = entry.hobby_category === 'games'
-      await savePast([...pastFinishes, { started: dateStarted || null, completed: dateCompleted || null }], {
-        status: 'in_progress', date_started: today, date_completed: null,
-        ...(isGame ? {} : { progress_current: 0, current_season: null, current_episode: null }),
-      })
-      setStatus('in_progress'); setDateStarted(today); setDateCompleted('')
-      if (!isGame) { setProgressCurrent('0'); setSeason(''); setEpisode('') }
-      toastSuccess(`${entry.title} is back in progress. Your earlier finish is kept.`)
-    } catch { toastError('Could not start it again. Try again.') }
-    setBusy(false)
+  async function changeStatus(next: string) {
+    if (next === status) return
+    const before = { status, progress }
+    const today = todayIso()
+    const patch: Partial<WebEntry> = { status: next }
+    // A blank start or finish date fills in with today when the status implies it.
+    if (next === 'in_progress' && !entry.date_started) patch.date_started = today
+    if (next === 'completed' && !entry.date_completed) { patch.date_completed = today; finishedHere.current = true }
+    else if (status === 'completed' && finishedHere.current) { patch.date_completed = null; finishedHere.current = false }
+    let nextProgress = progress
+    if (isPercent) {
+      // The checklist sets the percentage when there is one; otherwise the status does.
+      const done = checklist.filter((i) => i.done).length
+      nextProgress = checklist.length ? Math.round((done / checklist.length) * 100) : next === 'completed' ? 100 : next === 'backlog' ? 0 : progress
+      patch.progress_total = 100
+    } else if (next === 'completed' && !isGame && entry.progress_total != null && progress < entry.progress_total) {
+      // Finishing fills the bar, but never for games: their hours are what you played.
+      nextProgress = entry.progress_total
+    }
+    // A recipe marked Made has been made at least once, logged or not.
+    if (isRecipe && next === 'completed' && nextProgress < 1) nextProgress = 1
+    if (nextProgress !== progress) patch.progress_current = nextProgress
+    setStatus(next); setProgress(nextProgress)
+    // Ranks only move when something joins or leaves the backlog.
+    const ranksMove = before.status === 'backlog' || next === 'backlog'
+    await persist(patch, () => { setStatus(before.status); setProgress(before.progress) }, 'Could not change the status. Try again.',
+      ranksMove ? () => normalizeBacklogPriorities(entry.hobby_category as HobbyCategory) : undefined)
+  }
+
+  async function changeProgress(v: number | null) {
+    const before = progress
+    setProgress(v ?? 0)
+    await persist({ progress_current: v ?? 0 }, () => setProgress(before), 'Could not save your progress. Try again.')
+  }
+
+  // With a TMDB id, a season and episode work out how many episodes are watched.
+  async function changeEpisode(nextSeason: number | null, nextEpisode: number | null) {
+    const before = { season, episode, progress }
+    setSeason(nextSeason); setEpisode(nextEpisode)
+    const watched = tmdbId && nextSeason && nextEpisode ? await computeTVProgress(tmdbId, nextSeason, nextEpisode) : null
+    if (watched != null) setProgress(watched)
+    await persist({ current_season: nextSeason, current_episode: nextEpisode, ...(watched != null ? { progress_current: watched } : {}) },
+      () => { setSeason(before.season); setEpisode(before.episode); setProgress(before.progress) }, 'Could not save where you are. Try again.')
+  }
+
+  async function changeVolume(v: number | null) {
+    const before = volume
+    setVolume(v)
+    setSaveState('saving')
+    try { await patchEntryMetadata(entry.id, { volume_current: v }); setSaveState('saved'); onChanged() }
+    catch { setVolume(before); setSaveState('error'); toastError('Could not save the volume. Try again.') }
+  }
+
+  async function changeRating(v: number | null) {
+    const before = rating
+    setRating(v)
+    await persist({ rating: v }, () => setRating(before), 'Could not save your rating. Try again.')
   }
 
   // Checklist changes drive the project's % and status, and save immediately.
   async function persistChecklist(items: ChecklistItem[]) {
     setChecklist(items)
     const total = items.length, done = items.filter((i) => i.done).length
-    const pct = total ? Math.round((done / total) * 100) : (status === 'completed' ? 100 : 0)
-    let newStatus = status
-    if (total > 0) {
-      newStatus = done === total ? 'completed' : done > 0 ? 'in_progress' : 'backlog'
-      setStatus(newStatus); setProgressCurrent(String(pct))
-    }
+    const nextPct = total ? Math.round((done / total) * 100) : (status === 'completed' ? 100 : 0)
+    const nextStatus = total > 0 ? (done === total ? 'completed' : done > 0 ? 'in_progress' : 'backlog') : status
+    setStatus(nextStatus); setProgress(nextPct)
     const today = todayIso()
+    setSaveState('saving')
     try {
-      await updateEntry(entry.id, {
-        metadata: { ...(entry.metadata ?? {}), checklist: items },
-        progress_current: pct, progress_total: 100, status: newStatus,
-        date_completed: newStatus === 'completed' && !entry.date_completed ? today : entry.date_completed,
-        date_started: newStatus === 'in_progress' && !entry.date_started ? today : entry.date_started,
+      await patchEntryMetadata(entry.id, { checklist: items }, {
+        progress_current: nextPct, progress_total: 100, status: nextStatus,
+        date_completed: nextStatus === 'completed' && !entry.date_completed ? today : entry.date_completed,
+        date_started: nextStatus === 'in_progress' && !entry.date_started ? today : entry.date_started,
       })
-      if (newStatus !== entry.status) await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory)
+      if (nextStatus !== entry.status) await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory)
+      setSaveState('saved')
       onChanged()
     } catch {
-      toastError('Could not save your checklist change — try again')
+      setSaveState('error')
+      toastError('Could not save your checklist change. Try again.')
     }
   }
 
-  async function saveRecipe() {
-    if (!recipeDraft) return
-    setBusy(true)
+  // Going through it again from the start: the finish on record is kept, and
+  // the entry goes back to In Progress with its progress cleared. Games keep
+  // their hours, which only ever add up.
+  async function startAgain() {
+    const today = todayIso()
     try {
-      // Spread over the existing metadata so only the recipe's own keys change.
-      await updateEntry(entry.id, { metadata: { ...(entry.metadata ?? {}), ...recipeMetadata(recipeDraft) } })
-      setRecipe(recipeDraft); setRecipeDraft(null); onChanged()
-    } catch {
-      toastError('Could not save the recipe. Try again.')
-    }
-    setBusy(false)
-  }
-
-  const inp: React.CSSProperties = {
-    width: '100%', background: 'var(--bg-base)', border: '1px solid var(--border-dim)',
-    borderLeft: `2px solid ${accent}66`, padding: '9px 12px', color: 'var(--text-hi)',
-    fontSize: 14, fontFamily: 'var(--font-body)', outline: 'none',
-  }
-  const label: React.CSSProperties = { fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 6px' }
-
-  async function saveCover(url: string) {
-    try {
-      await updateEntry(entry.id, { cover_url: url || null })
-      setCoverUrl(url); setEditingCover(false); setCoverResults([]); onChanged()
-    } catch {
-      toastError('Could not update the cover — try again')
-    }
-  }
-
-  // Books added via manga search use AniList; everything else its normal source.
-  const coverSearchType = isManga ? 'manga' : searchTypeFor(entry.hobby_category)
-  async function findCovers() {
-    if (!coverSearchType) return
-    setCoverSearching(true)
-    try {
-      const hits = await searchCatalog(coverSearchType, entry.title)
-      setCoverResults(hits.filter((h) => h.cover_url))
-    } catch { /* noop */ }
-    setCoverSearching(false)
+      await patchEntryMetadata(entry.id, { past_finishes: sortPast([...pastFinishesOf(entry), { started: entry.date_started, completed: entry.date_completed }]) }, {
+        status: 'in_progress', date_started: today, date_completed: null,
+        ...(isGame ? {} : { progress_current: 0, current_season: null, current_episode: null }),
+      })
+      toastSuccess(`${entry.title} is back in progress. Your earlier finish is kept.`)
+      onChanged()
+    } catch { toastError('Could not start it again. Try again.') }
   }
 
   // The one-tap path off the wishlist: you have it now, so it joins the backlog
   // at the bottom of the ranking.
   async function moveToBacklog() {
-    setBusy(true)
+    const before = status
+    setStatus('backlog')
+    await persist({ status: 'backlog' }, () => setStatus(before), 'Could not move it to your backlog. Try again.',
+      () => normalizeBacklogPriorities(entry.hobby_category as HobbyCategory))
+  }
+
+  async function saveRecipe() {
+    if (!recipeDraft) return
     try {
-      await updateEntry(entry.id, { status: 'backlog' })
-      setStatus('backlog')
-      await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory)
-      onChanged()
+      await patchEntryMetadata(entry.id, recipeMetadata(recipeDraft))
+      setRecipe(recipeDraft); setRecipeDraft(null); onChanged()
     } catch {
-      toastError('Could not move it to your backlog. Try again.')
-    }
-    setBusy(false)
-  }
-
-  async function save() {
-    setNote(null)
-    const today = todayIso()
-    // A date left blank is filled in when the status implies it: finishing
-    // today, or starting today. A date that was typed is always kept.
-    const started = dateStarted || (status === 'in_progress' ? today : '')
-    const completed = dateCompleted || (status === 'completed' ? today : '')
-    if (started && completed && completed < started) {
-      setNote('The finish date is before the start date. Fix one of them and save again.')
-      return
-    }
-    if ([dateAdded, started, completed].some((d) => d && d > today)) {
-      setNote('Dates cannot be in the future.')
-      return
-    }
-    setBusy(true)
-    try {
-      let progressValue = progressCurrent ? parseFloat(progressCurrent) : 0
-      const tvFields: { current_season?: number | null; current_episode?: number | null } = {}
-      if (isTV) {
-        const s = season ? parseInt(season, 10) : null
-        const e = episode ? parseInt(episode, 10) : null
-        tvFields.current_season = s
-        tvFields.current_episode = e
-        // With a TMDB id, "Season S, Episode E" auto-computes episodes watched.
-        if (tmdbId && s && e) {
-          const eps = await computeTVProgress(tmdbId, s, e)
-          if (eps != null) { progressValue = eps; setProgressCurrent(String(eps)) }
-        }
-      }
-
-      const totalNum = progressTotal ? parseFloat(progressTotal) : null
-      // Completing bumps progress to 100% — but never for games (keep your
-      // overage / speedrun hours), and never lowers a value that's already higher.
-      if (status === 'completed' && entry.hobby_category !== 'games') {
-        const fillTo = totalNum ?? (hobby?.progressUnit === '%' ? 100 : null)
-        if (fillTo != null && progressValue < fillTo) { progressValue = fillTo; setProgressCurrent(String(fillTo)) }
-      }
-      // Percent-based projects: total is always 100; the checklist (if any) sets
-      // the %, otherwise status maps to 0 / 100.
-      let progressTotalValue: number | null = progressTotal ? parseFloat(progressTotal) : null
-      // A recipe marked Made has been made at least once, logged or not.
-      if (isRecipe && status === 'completed' && progressValue < 1) { progressValue = 1; setProgressCurrent('1') }
-      if (isPercent) {
-        progressTotalValue = 100
-        const total = checklist.length, done = checklist.filter((i) => i.done).length
-        progressValue = total ? Math.round((done / total) * 100) : status === 'completed' ? 100 : status === 'backlog' ? 0 : progressValue
-      }
-      const mangaFields = isManga ? {
-        metadata: {
-          ...(entry.metadata ?? {}),
-          volume_current: volumeCurrent ? parseInt(volumeCurrent, 10) : null,
-          volume_total: volumeTotal ? parseInt(volumeTotal, 10) : null,
-          ...(pastFinishes.length > 0 ? { past_finishes: pastFinishes } : {}),
-        },
-      } : {}
-      await updateEntry(entry.id, {
-        status,
-        rating: rating ? parseFloat(rating) : null,
-        notes: notes.trim() || null,
-        progress_current: progressValue,
-        progress_total: progressTotalValue,
-        ...tvFields,
-        ...mangaFields,
-        date_completed: completed || null,
-        date_started: started || null,
-        // Only when the day actually changed, so the original time of day survives.
-        ...(dateAdded && dateAdded !== isoDayOf(entry.created_at) ? { created_at: dayToTimestamp(dateAdded) } : {}),
-      })
-      setDateStarted(started); setDateCompleted(completed)
-      // Status change into/out of backlog — renumber that hobby's backlog so ranks stay 1..N.
-      if (status !== entry.status) await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory)
-      setNote('Saved.'); onChanged()
-    } catch (e) { setNote(`Save failed: ${(e as Error).message}`) }
-    setBusy(false)
-  }
-
-  async function updateDetails() {
-    setBusy(true); setNote(null)
-    try {
-      const patch = await refetchDetails(entry)
-      if (patch) {
-        if (patch.cover_url) setCoverUrl(patch.cover_url)
-        if (patch.progress_total != null) setProgressTotal(String(patch.progress_total))
-        setNote('Metadata refreshed.'); onChanged()
-      } else setNote('No match found.')
-    } catch (e) { setNote(`Update failed: ${(e as Error).message}`) }
-    setBusy(false)
-  }
-
-  async function togglePrivate() {
-    const v = !isPrivate
-    setIsPrivate(v)
-    try { await updateEntry(entry.id, { is_private: v }); onChanged() }
-    catch { setIsPrivate(!v); toastError('Could not change visibility — try again') }
-  }
-
-  async function remove() {
-    if (!(await confirm({
-      title: `Delete “${entry.title}”?`,
-      body: 'Its sessions, photos and notes go with it. This cannot be undone.',
-      confirmLabel: 'Delete Entry',
-      danger: true,
-    }))) return
-    try {
-      await deleteEntry(entry.id)
-      if (entry.status === 'backlog') await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory)
-      onBack()
-    } catch {
-      toastError(`Could not delete “${entry.title}” — try again`)
+      toastError('Could not save the recipe. Try again.')
     }
   }
 
@@ -401,457 +275,257 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
     catch { toastError('Could not delete that session. Try again.') }
   }
 
-  async function addSession() {
-    const dur = (parseInt(sHours) || 0) * 60 + (parseInt(sMinutes) || 0)
-    // For games the time spent is the hours played, so feed it straight into
-    // progress rather than asking for the same number twice.
-    let prog = sProgress ? parseFloat(sProgress) : null
-    // Books: the field holds the position reached, and the count read is the
-    // gap from where the last log left off (or from an edited "From").
-    let reached: number | null = null
-    if (byPosition && sProgress) {
-      const from = sFrom !== '' ? parseFloat(sFrom) : (parseFloat(progressCurrent) || 0)
-      const r = readBetween(from, parseFloat(sProgress))
-      if (!r.ok) { toastError(r.error); return }
-      prog = r.read; reached = r.reached
-    }
-    if (isGameEntry && dur > 0) prog = Math.round((dur / 60) * 10) / 10
-    // Movies and audiobooks count minutes, so a sitting's length is its progress.
-    // Recipes count cooks: every log is one more time it was made.
-    else if (isRecipe) prog = 1
-    else if (prog == null && dur > 0 && (entry.hobby_category === 'movies' || (entry.hobby_category === 'books' && entry.book_subtype === 'audiobook'))) prog = dur
-    if (!dur && prog == null && !sNotes.trim()) return
-    setBusy(true)
-    try {
-      await insertSession({ entry_id: entry.id, date: todayIso(), duration_minutes: dur || null, progress_logged: prog, notes: sNotes.trim() || null })
-      if (prog && prog > 0) {
-        const cur = reached != null
-          ? Math.min(reached, effectiveTotal || Number.MAX_SAFE_INTEGER)
-          : Math.round(((parseFloat(progressCurrent) || 0) + prog) * 10) / 10
-        setProgressCurrent(String(cur))
-        // Cooking a recipe that was still on the to-try list means it is made.
-        const firstCook = isRecipe && status !== 'completed'
-        const today = todayIso()
-        await updateEntry(entry.id, { progress_current: cur, ...(firstCook ? { status: 'completed', date_completed: entry.date_completed ?? today } : {}) })
-        if (firstCook) { setStatus('completed'); await normalizeBacklogPriorities(entry.hobby_category as HobbyCategory) }
-      }
-      setSHours(''); setSMinutes(''); setSProgress(''); setSFrom(''); setSNotes(''); loadExtras(); onChanged()
-    } catch { /* noop */ }
-    setBusy(false)
+  function logged(result: LogResult) {
+    if (result.progress != null) setProgress(result.progress)
+    if (result.status) setStatus(result.status)
+    setLogOpen(false)
+    loadExtras()
+    onChanged()
   }
 
-  const metaRows = META_KEYS.map((k) => [k, entry.metadata?.[k]] as const).filter(([, v]) => v != null && v !== '')
+  const kind = (subtype?.label ?? hobby?.label) || 'Entry'
+  const year = numOrNull(entry.metadata?.release_year) ?? numOrNull(entry.metadata?.year)
+  const notesHint = isRecipe
+    ? 'Friends see these as your notes for next time.'
+    : isCompleted && !review.trim()
+      ? 'Friends see your notes as your review until you write one below.'
+      : 'Only you can see your notes.'
+
+  function progressControl() {
+    if (isRecipe) {
+      return <span style={{ fontSize: 15, color: 'var(--text-hi)' }}>{progress > 0 ? `Made ${progress}x` : 'Not made yet'}</span>
+    }
+    if (isPercent) {
+      return (
+        <>
+          <span className="num" style={{ fontSize: 15, color: 'var(--text-hi)' }}>{pct ?? 0}%</span>
+          <span className="bar"><span style={{ width: `${pct ?? 0}%` }} /></span>
+          <span className="muted small" style={{ flexBasis: '100%' }}>{checklist.length ? 'Ticking off the checklist below moves this.' : 'Add a checklist below to track how far along it is.'}</span>
+        </>
+      )
+    }
+    const bar = pct != null && (
+      <>
+        <span className="bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
+        <span className="num muted" style={{ fontSize: 13 }}>{pct}%</span>
+      </>
+    )
+    if (isTV && tmdbId) {
+      return (
+        <>
+          <label className="muted small" htmlFor="ed-season">Season</label>
+          <NumberField id="ed-season" label="Season" min={1} width={68} placeholder="1" value={season} onCommit={(v) => changeEpisode(v, episode)} />
+          <label className="muted small" htmlFor="ed-episode">Episode</label>
+          <NumberField id="ed-episode" label="Episode" min={1} width={68} placeholder="1" value={episode} onCommit={(v) => changeEpisode(season, v)} />
+          <span className="muted small">{progress}{effectiveTotal ? ` of ${effectiveTotal}` : ''} episodes</span>
+          {bar}
+        </>
+      )
+    }
+    const label = isTV ? 'Episodes watched' : logsByPosition(entry) ? positionLabel(entry) : sentence(subtype?.progressLabel ?? hobby?.progressLabel ?? 'Progress')
+    return (
+      <>
+        <NumberField id="ed-progress" label={label} step={isGame ? 0.5 : 1} value={progress} onCommit={changeProgress} />
+        <span className="muted small">{effectiveTotal ? `of ${effectiveTotal} ${progUnit}` : progUnit}</span>
+        {bar}
+        {isManga && (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexBasis: '100%' }}>
+            <label className="muted small" htmlFor="ed-volume">Volume</label>
+            <NumberField id="ed-volume" label="Volume" width={68} value={volume} onCommit={changeVolume} />
+            {entry.metadata?.volume_total != null && <span className="muted small">of {String(entry.metadata.volume_total)}</span>}
+          </span>
+        )}
+      </>
+    )
+  }
+
+  const progressName = isRecipe ? 'Cooked' : isPercent ? 'Done' : isTV ? 'Watched' : logsByPosition(entry) ? 'Reading' : 'Progress'
 
   return (
-    <div className="page" style={{ maxWidth: 1000, margin: '0 auto' }}>
-      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontFamily: 'var(--font-body)', fontSize: 13, marginBottom: 24, color: 'var(--text-dim)', background: 'none', border: 'none', cursor: 'pointer', letterSpacing: '0.05em' }}>
-        <ArrowLeft size={14} /> Back to {(hobby?.pluralLabel ?? '')}
+    <div className="page medium" style={accentVar(accent)}>
+      <button type="button" className="link-btn" onClick={onBack} style={{ marginBottom: 20 }}>
+        <ArrowLeft size={16} aria-hidden="true" /> {hobby?.pluralLabel ?? 'Back'}
       </button>
 
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 2fr', gap: isMobile ? 20 : 32 }}>
-        {/* Cover + meta */}
-        <div>
-          <div style={{ aspectRatio: '2/3', width: '100%', maxWidth: isMobile ? 200 : undefined, margin: isMobile ? '0 auto 8px' : '0 0 8px', background: 'var(--bg-card)', border: `1px solid ${accent}44`, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            {coverUrl
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={coverUrl} alt={entry.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" decoding="async" />
-              : <span style={{ fontSize: 48, fontWeight: 900, color: `${accent}88`, fontFamily: 'var(--font-body)' }}>{entry.title[0]}</span>}
-          </div>
+      <div className="entry-layout">
+        <aside className="entry-side" aria-label="Cover and details">
+          <CoverArt entry={entry} coverUrl={coverUrl} onCoverChanged={(url) => { setCoverUrl(url); onChanged() }} />
+          <EntryFacts entry={entry} />
+          <Community stats={community} hobby={hobby} rating={rating} />
+        </aside>
 
-          {editingCover ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
-              <input autoFocus value={coverInput} onChange={(e) => setCoverInput(e.target.value)} placeholder="Paste image URL…" style={inp} aria-label="Paste image URL" />
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button onClick={() => saveCover(coverInput.trim())} style={{ flex: 1, padding: '6px', fontFamily: 'var(--font-body)', fontSize: 12, color: accent, background: `${accent}22`, border: `1px solid ${accent}`, cursor: 'pointer' }}>Save</button>
-                <button onClick={() => coverFileRef.current?.click()} style={{ flex: 1, padding: '6px', fontFamily: 'var(--font-body)', fontSize: 12, color: accent, background: 'transparent', border: `1px solid ${accent}66`, cursor: 'pointer' }}>Upload</button>
-                <button onClick={() => { setEditingCover(false); setCoverResults([]) }} style={{ flex: 1, padding: '6px', fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', background: 'transparent', border: '1px solid var(--border-dim)', cursor: 'pointer' }}>Cancel</button>
+        <div className="entry-main">
+          <header className="entry-head">
+            {coverUrl && (
+              <div className="entry-thumb tile-frame chamfer" aria-hidden="true">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={coverUrl} alt="" />
               </div>
-              {coverSearchType && (
-                <button onClick={findCovers} disabled={coverSearching}
-                  style={{ padding: '6px', fontFamily: 'var(--font-body)', fontSize: 12, color: accent, background: 'transparent', border: `1px dashed ${accent}66`, cursor: coverSearching ? 'wait' : 'pointer' }}>
-                  {coverSearching ? 'Searching…' : 'Find Covers'}
-                </button>
-              )}
-              {coverResults.length > 0 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
-                  {coverResults.map((r) => (
-                    <button key={`${r.external_source}-${r.external_id}`} onClick={() => saveCover(r.cover_url!)} title={r.title}
-                      style={{ padding: 0, border: '1px solid var(--border-dim)', background: 'var(--bg-base)', cursor: 'pointer', aspectRatio: '2/3', overflow: 'hidden' }} aria-label={r.title}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={r.cover_url!} alt={r.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} loading="lazy" decoding="async" />
+            )}
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <span className="tag">{kind}</span>
+                {entry.is_private && <span className="tag" style={accentVar('#8691a1')}>Private</span>}
+              </div>
+              <h1 className="entry-title">{entry.title}</h1>
+              <p className="entry-meta">
+                {year && <span>{year}</span>}
+                <span>Added {formatDay(isoDayOf(entry.created_at))}</span>
+                {entry.date_started && <span>Started {formatDay(entry.date_started)}</span>}
+                {entry.date_completed && <span>{isRecipe ? 'First made' : 'Finished'} {formatDay(entry.date_completed)}</span>}
+                {pastCount > 0 && (
+                  <span className="ink">
+                    {entry.status === 'completed' ? `Finished ${pastCount + 1} times` : `Finished ${pastCount === 1 ? 'once' : `${pastCount} times`} before`}
+                  </span>
+                )}
+              </p>
+              <EntryLists entryId={entry.id} accent={accent} />
+            </div>
+          </header>
+
+          <section className="card controls" aria-label="Status and progress">
+            <div className="control">
+              <span className="label" id="ed-status-label">Status</span>
+              <div className="control-body">
+                <div className="chips" role="group" aria-labelledby="ed-status-label">
+                  {statusesFor(hobby).map((s) => (
+                    <button key={s} type="button" className="chip" aria-pressed={status === s} onClick={() => changeStatus(s)} style={accentVar(STATUS_COLORS[s])}>
+                      {statusLabelFor(hobby, s)}
                     </button>
                   ))}
                 </div>
-              )}
-              <input ref={coverFileRef} type="file" accept="image/*" style={{ display: 'none' }}
-                onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { await saveCover(await compressImage(f, 600)) } catch { /* noop */ } if (coverFileRef.current) coverFileRef.current.value = '' }} />
+                <SaveIndicator state={saveState} />
+              </div>
             </div>
-          ) : (
-            <button onClick={() => { setCoverInput(entry.cover_url ?? ''); setEditingCover(true) }}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', marginBottom: 16, padding: '6px 10px', background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-dim)', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', cursor: 'pointer' }}>
-              <ImageIcon size={12} /> {coverUrl ? 'Change Cover' : 'Set Cover'}
-            </button>
-          )}
-
-          {metaRows.length > 0 && (
-            <div style={{ background: 'var(--bg-card)', border: `1px solid ${accent}33`, borderLeft: `3px solid ${accent}`, padding: 12 }}>
-              {metaRows.map(([k, v]) => (
-                <div key={k} style={{ marginBottom: 8 }}>
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: 0, textTransform: 'capitalize' }}>{k.replace(/_/g, ' ')}</p>
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-hi)', margin: '2px 0 0', lineHeight: 1.4 }}>{typeof v === 'number' && k === 'rating' ? `${v.toFixed(1)}/10` : String(v)}</p>
+            <div className="control">
+              <span className="label">{progressName}</span>
+              <div className="control-body">{progressControl()}</div>
+            </div>
+            {readEstimate && (
+              <p className="hint" style={{ margin: '-6px 0 0' }}>
+                {readEstimate}
+                {readingPace() === DEFAULT_READ_SEC_PER_PAGE && <> Time a page in <Link href="/settings" className="ink">Settings</Link> to use your own pace.</>}
+              </p>
+            )}
+            {!hobby?.hideRating && (
+              <div className="control">
+                <label className="label" htmlFor="ed-rating">Rating</label>
+                <div className="control-body">
+                  <NumberField id="ed-rating" label="Rating out of 10" max={10} step={0.5} width={76} placeholder="None" value={rating} onCommit={changeRating} />
+                  <span className="muted small">out of 10</span>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Main */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          <div>
-            <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, padding: '2px 8px', background: `${accent}22`, color: accent, letterSpacing: '0.05em' }}>{(entry.hobby_category === 'books' && entry.book_subtype ? BOOK_SUBTYPE_MAP[entry.book_subtype as keyof typeof BOOK_SUBTYPE_MAP]?.label : null) ?? hobby?.label}</span>
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 28, fontWeight: 900, color: 'var(--text-hi)', margin: '12px 0 0', letterSpacing: '0.02em', textTransform: 'none' }}>{entry.title}</h1>
-            <div style={{ display: 'flex', gap: '4px 16px', flexWrap: 'wrap', marginTop: 8, fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)' }}>
-              <span>Added {formatDay(isoDayOf(entry.created_at))}</span>
-              {entry.date_started && <span>Started {formatDay(entry.date_started)}</span>}
-              {entry.date_completed && <span>{isRecipe ? 'First made' : 'Completed'} {formatDay(entry.date_completed)}</span>}
-              {isRecipe && parseFloat(progressCurrent) > 0 && <span style={{ color: accent }}>Made {progressCurrent}x</span>}
-              {pastFinishes.length > 0 && (
-                <span style={{ color: accent }}>
-                  {entry.status === 'completed'
-                    ? `Finished ${pastFinishes.length + 1} times`
-                    : `Finished ${pastFinishes.length === 1 ? 'once' : `${pastFinishes.length} times`} before`}
-                </span>
+              </div>
+            )}
+            <div className="entry-actions">
+              <button type="button" className="btn btn-primary" onClick={() => setLogOpen((v) => !v)} aria-expanded={logOpen}>
+                <Clock size={16} aria-hidden="true" /> {isRecipe ? 'Log a Cook' : 'Log Session'}
+              </button>
+              <button type="button" className="btn" onClick={() => setEditOpen(true)}>
+                <Pencil size={15} aria-hidden="true" /> Edit Details
+              </button>
+              {isCompleted && canRepeat && (
+                <button type="button" className="btn btn-ghost" onClick={startAgain}>
+                  <RotateCcw size={15} aria-hidden="true" /> Start It Again
+                </button>
               )}
             </div>
-            <EntryLists entryId={entry.id} accent={accent} />
-          </div>
+          </section>
+
+          {logOpen && (
+            <LogPanel entry={entry} progUnit={progUnit} progressCurrent={progress} effectiveTotal={effectiveTotal} status={status}
+              isRecipe={isRecipe} onClose={() => setLogOpen(false)} onLogged={logged} />
+          )}
+
+          {status === 'wishlist' && (
+            <section className="card" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                <h2 className="card-title">On your wishlist</h2>
+                <p className="hint" style={{ marginTop: 2 }}>Wishlist items stay out of your backlog ranking and What Next until you have them.</p>
+              </div>
+              <button type="button" className="btn" onClick={moveToBacklog}>I Have It: Move to Backlog</button>
+            </section>
+          )}
 
           {/* Where this stands, in your own words: the last thing you wrote
               when you logged a session on it. */}
           {leftOff && (
-            <section aria-label="Where you left off" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: '3px solid #099bbe', padding: '12px 16px' }}>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 500, color: 'var(--text-dim)', margin: '0 0 6px' }}>
-                Where you left off, {formatDay(leftOff.date)}
-              </p>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, lineHeight: 1.55, color: 'var(--text-hi)', margin: 0, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
-                {leftOff.notes}
-              </p>
+            <section className="card" aria-label="Where you left off" style={{ padding: '14px 18px' }}>
+              <p className="label" style={{ margin: '0 0 4px' }}>Where you left off, {formatDay(leftOff.date)}</p>
+              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: 'var(--text-hi)', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{leftOff.notes}</p>
             </section>
           )}
 
-          {/* The recipe itself: read view, with an edit mode of its own */}
+          <section className="card" aria-labelledby="notes-title">
+            <div className="card-head">
+              <h2 id="notes-title" className="card-title">{isRecipe ? 'Notes for next time' : 'Notes'}</h2>
+              <SaveIndicator state={notesSave.state} onRetry={notesSave.flush} />
+            </div>
+            <textarea className="textarea" aria-labelledby="notes-title" aria-describedby="notes-hint" rows={4} spellCheck autoCapitalize="sentences"
+              value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={notesSave.flush}
+              placeholder={isRecipe ? 'Less salt, longer rest, double the sauce' : 'Jot anything down. It saves as you type.'} />
+            <p id="notes-hint" className="hint" style={{ marginTop: 8 }}>{notesHint}</p>
+          </section>
+
+          {isCompleted && !isRecipe && (
+            <section className="card" aria-labelledby="review-title">
+              <div className="card-head">
+                <h2 id="review-title" className="card-title">Your review</h2>
+                {(writingReview || review) && <SaveIndicator state={reviewSave.state} onRetry={reviewSave.flush} />}
+              </div>
+              {writingReview || review ? (
+                <>
+                  <textarea className="textarea" aria-labelledby="review-title" rows={5} spellCheck autoCapitalize="sentences" autoFocus={!review}
+                    value={review} onChange={(e) => setReview(e.target.value)} onBlur={reviewSave.flush} placeholder="How was it?" />
+                  <p className="hint" style={{ marginTop: 8 }}>Friends can see your review. Your notes stay separate.</p>
+                </>
+              ) : (
+                <>
+                  <p className="hint" style={{ marginBottom: 12 }}>Write what you thought of it, or start from your notes. Your notes stay as they are either way.</p>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button type="button" className="btn" disabled={!notes.trim()} onClick={() => { setReview(notes); setWritingReview(true) }}>Use My Notes</button>
+                    <button type="button" className="btn" onClick={() => setWritingReview(true)}>Write a Separate Review</button>
+                  </div>
+                  {!notes.trim() && <p className="hint" style={{ marginTop: 8 }}>Use My Notes needs something in your notes first.</p>}
+                </>
+              )}
+            </section>
+          )}
+
+          {isPercent && (
+            <section className="card" aria-label="Checklist">
+              <ProjectChecklist items={checklist} accent={accent} onChange={persistChecklist} />
+            </section>
+          )}
+
+          {/* The recipe itself: read view, with an edit mode of its own. */}
           {isRecipe && (
-            <div style={{ padding: '1px', clipPath: CLIP_SM, background: `${accent}55` }}>
-              <div style={{ background: 'var(--bg-card)', clipPath: CLIP_SM, padding: 20 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16 }}>
-                  <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-hi)', margin: 0, letterSpacing: '0.05em' }}>RECIPE</h2>
-                  {recipeDraft ? (
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button onClick={() => setRecipeDraft(null)} disabled={busy} style={{ padding: '6px 12px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', color: 'var(--text-dim)', background: 'transparent', border: '1px solid var(--border-dim)', cursor: 'pointer' }}>Cancel</button>
-                      <button onClick={saveRecipe} disabled={busy} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', color: accent, background: `${accent}22`, border: `1px solid ${accent}`, cursor: busy ? 'wait' : 'pointer' }}><Save size={11} /> Save Recipe</button>
-                    </div>
-                  ) : (
-                    <button onClick={() => setRecipeDraft(recipe)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', color: accent, background: 'transparent', border: `1px solid ${accent}66`, cursor: 'pointer' }}><Pencil size={11} /> Edit</button>
-                  )}
-                </div>
-                {recipeDraft
-                  ? <RecipeFields value={recipeDraft} onChange={setRecipeDraft} accent={accent} />
-                  : <RecipeView recipe={recipe} accent={accent} />}
-              </div>
-            </div>
-          )}
-
-          {/* What other people on the site are doing with the same title. Counts
-              only, never names, and nothing from entries marked private. */}
-          {community && (community.tracking > 0 || community.rating_count > 0) && (() => {
-            const mine = rating ? parseFloat(rating) : null
-            const diff = mine != null && community.avg_rating != null ? Math.round((mine - community.avg_rating) * 10) / 10 : null
-            const figures: Array<{ value: string; label: string }> = []
-            if (community.tracking > 0) figures.push({ value: community.tracking.toLocaleString(), label: community.tracking === 1 ? 'other person tracks this' : 'others track this' })
-            if (community.completed > 0) figures.push({ value: community.completed.toLocaleString(), label: `${statusLabelFor(hobby, 'completed').toLowerCase()} it` })
-            if (community.in_progress > 0) figures.push({ value: community.in_progress.toLocaleString(), label: community.in_progress === 1 ? 'is on it now' : 'are on it now' })
-            if (community.avg_rating != null && community.rating_count > 0) figures.push({ value: `${community.avg_rating}`, label: `average from ${community.rating_count} ${community.rating_count === 1 ? 'rating' : 'ratings'}` })
-            return (
-              <section aria-label="On Hobbylog" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: '3px solid #22c55e', padding: '12px 16px' }}>
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 500, color: 'var(--text-dim)', margin: '0 0 8px' }}>On Hobbylog</p>
-                <dl style={{ display: 'flex', gap: '10px 28px', flexWrap: 'wrap', margin: 0 }}>
-                  {figures.map((f) => (
-                    <div key={f.label} style={{ display: 'flex', alignItems: 'baseline', gap: 7 }}>
-                      <dd style={{ margin: 0, fontFamily: 'var(--font-mono)', fontSize: 20, color: 'var(--text-hi)' }}>{f.value}</dd>
-                      <dt style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)' }}>{f.label}</dt>
-                    </div>
-                  ))}
-                </dl>
-                {diff != null && (
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-mid)', margin: '8px 0 0' }}>
-                    {diff === 0 ? 'Your rating matches the average.' : `You rated it ${Math.abs(diff)} ${diff > 0 ? 'higher' : 'lower'} than the average.`}
-                  </p>
+            <section className="card" aria-labelledby="recipe-title">
+              <div className="card-head">
+                <h2 id="recipe-title" className="card-title">Recipe</h2>
+                {recipeDraft ? (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button type="button" className="btn btn-sm" onClick={() => setRecipeDraft(null)}>Cancel</button>
+                    <button type="button" className="btn btn-sm btn-primary" onClick={saveRecipe}>Save Recipe</button>
+                  </div>
+                ) : (
+                  <button type="button" className="btn btn-sm" onClick={() => setRecipeDraft(recipe)}><Pencil size={14} aria-hidden="true" /> Edit</button>
                 )}
-              </section>
-            )
-          })()}
-
-          {status === 'wishlist' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', padding: '14px 16px', background: `${STATUS_COLORS.wishlist}12`, border: `1px solid ${STATUS_COLORS.wishlist}55`, borderLeft: `3px solid ${STATUS_COLORS.wishlist}` }}>
-              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600, color: 'var(--text-hi)', margin: 0 }}>On your wishlist</p>
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', margin: '2px 0 0', lineHeight: 1.5 }}>
-                  Wishlist items stay out of your backlog ranking and What Next until you have them.
-                </p>
               </div>
-              <button onClick={moveToBacklog} disabled={busy}
-                style={{ padding: '9px 16px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, color: STATUS_COLORS.wishlist, background: `${STATUS_COLORS.wishlist}22`, border: `1px solid ${STATUS_COLORS.wishlist}`, cursor: busy ? 'wait' : 'pointer' }}>
-                I Have It: Move to Backlog
-              </button>
-            </div>
+              {recipeDraft ? <RecipeFields value={recipeDraft} onChange={setRecipeDraft} accent={accent} /> : <RecipeView recipe={recipe} accent={accent} />}
+            </section>
           )}
 
-          {/* Review card when completed */}
-          {isCompleted && (
-            <div style={{ padding: '1px', clipPath: CLIP_SM, background: '#22c55e55' }}>
-              <div style={{ background: 'var(--bg-card)', clipPath: CLIP_SM, padding: 18 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                  <FileText size={14} style={{ color: '#22c55e' }} />
-                  <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-hi)', margin: 0, letterSpacing: '0.05em' }}>{isRecipe ? 'Notes for Next Time' : 'YOUR REVIEW'}</h2>
-                  {rating && <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontFamily: 'var(--font-body)', fontSize: 14, color: '#d97706' }}><Star size={13} fill="#d97706" /> {rating}/10</span>}
-                </div>
-                <textarea aria-label={isRecipe ? 'Notes for next time' : 'Your review'} value={notes} onChange={(e) => setNotes(e.target.value)} rows={5} spellCheck autoCapitalize="sentences" placeholder={isRecipe ? 'What would you change next time? (remember to Save)' : 'How was it? (remember to Save)'} style={{ ...inp, resize: 'vertical', lineHeight: 1.7 }} />
-              </div>
-            </div>
-          )}
+          <SessionHistory sessions={sessions} isRecipe={isRecipe} onDelete={removeSession} />
 
-          {/* Edit panel */}
-          <div style={{ padding: '1px', clipPath: CLIP_SM, background: `${accent}55` }}>
-            <div style={{ background: 'var(--bg-card)', clipPath: CLIP_SM, padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-hi)', margin: 0, letterSpacing: '0.05em' }}>EDIT ENTRY</h2>
-
-              <div>
-                <p style={label}>Status</p>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {statusesFor(hobby).map((s) => {
-                    const active = status === s
-                    return <button key={s} onClick={() => setStatus(s)} style={{ padding: '5px 12px', fontFamily: 'var(--font-body)', fontSize: 13, letterSpacing: '0.05em', background: active ? `${STATUS_COLORS[s]}22` : 'transparent', border: `1px solid ${active ? STATUS_COLORS[s] : 'var(--border-dim)'}`, color: active ? STATUS_COLORS[s] : 'var(--text-dim)', cursor: 'pointer' }}>{statusLabelFor(hobby, s)}</button>
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p style={label}>Visibility</p>
-                <button onClick={togglePrivate}
-                  title={isPrivate ? 'Only you can see this — click to share with friends' : 'Friends can see this — click to make it private'}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '9px 12px', background: isPrivate ? '#f1595914' : 'transparent', border: `1px solid ${isPrivate ? '#f1595966' : 'var(--border-dim)'}`, borderLeft: isPrivate ? '3px solid #f15959' : '1px solid var(--border-dim)', color: isPrivate ? '#f15959' : 'var(--text-mid)', cursor: 'pointer', fontFamily: 'var(--font-body)', fontSize: 13, letterSpacing: '0.02em', textAlign: 'left' }} aria-label={isPrivate ? 'Only you can see this — click to share with friends' : 'Friends can see this — click to make it private'}>
-                  {isPrivate ? <EyeOff size={14} /> : <Eye size={14} style={{ color: 'var(--text-dim)' }} />}
-                  <span style={{ flex: 1 }}>{isPrivate ? 'Private — hidden from friends' : 'Visible to friends'}</span>
-                  <span style={{ fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em' }}>{isPrivate ? 'Private' : 'Shared'}</span>
-                </button>
-              </div>
-
-              <div>
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  {([
-                    ['Added', dateAdded, setDateAdded, 'date-added'],
-                    ['Started', dateStarted, setDateStarted, 'date-started'],
-                    [isRecipe ? 'First made' : statusLabelFor(hobby, 'completed'), dateCompleted, setDateCompleted, 'date-completed'],
-                  ] as const).map(([text, value, set, id]) => (
-                    <div key={id} style={{ flex: '1 1 140px' }}>
-                      <label htmlFor={id} style={{ ...label, display: 'block' }}>{text}</label>
-                      <input id={id} type="date" value={value} max={todayIso()} onChange={(e) => set(e.target.value)} style={inp} />
-                    </div>
-                  ))}
-                </div>
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', margin: '6px 0 0', lineHeight: 1.5 }}>
-                  Left blank, the start and finish dates fill in with today when the status changes. Set them by hand for anything you finished earlier.
-                </p>
-              </div>
-
-              {/* Finishing it more than once */}
-              {canRepeat && (entry.status === 'completed' || pastFinishes.length > 0) && (
-                <div>
-                  <p style={label}>Finished More Than Once</p>
-                  {pastFinishes.length > 0 && (
-                    <ul style={{ listStyle: 'none', margin: '0 0 10px', padding: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      {pastFinishes.map((f, i) => (
-                        <li key={`${f.completed ?? 'undated'}-${i}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px', background: 'var(--bg-base)', border: '1px solid var(--border-dim)' }}>
-                          <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', flexShrink: 0, minWidth: 64 }}>{ordinal(i + 1)} time</span>
-                          <span style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-hi)', flex: 1 }}>
-                            {f.completed ? `Finished ${formatDay(f.completed)}` : 'Finished, date not recorded'}
-                          </span>
-                          <button onClick={() => removePastFinish(i)} aria-label={`Remove the ${ordinal(i + 1)} finish`} title="Remove this finish"
-                            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 30, height: 30, background: 'none', border: '1px solid var(--border-dim)', color: '#f87171', cursor: 'pointer', flexShrink: 0 }}>
-                            <X size={14} aria-hidden="true" />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                    {entry.status === 'completed' && status === 'completed' && (
-                      <>
-                        <button onClick={finishedAgain} disabled={busy}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 14px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, color: '#22c55e', background: '#22c55e18', border: '1px solid #22c55e88', cursor: busy ? 'wait' : 'pointer' }}>
-                          Finished It Again
-                        </button>
-                        <button onClick={startAgain} disabled={busy}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, padding: '0 14px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, color: accent, background: 'transparent', border: `1px solid ${accent}88`, cursor: busy ? 'wait' : 'pointer' }}>
-                          <RotateCcw size={14} aria-hidden="true" /> Start It Again
-                        </button>
-                      </>
-                    )}
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <input type="date" aria-label="Date of an earlier finish" max={todayIso()} value={earlierDate} onChange={(e) => setEarlierDate(e.target.value)}
-                        style={{ ...inp, width: 'auto', padding: '7px 10px' }} />
-                      <button onClick={addEarlierFinish} disabled={!earlierDate || busy}
-                        style={{ minHeight: 36, padding: '0 14px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, color: earlierDate ? 'var(--text-hi)' : 'var(--text-mute)', background: 'transparent', border: '1px solid var(--border-dim)', cursor: earlierDate && !busy ? 'pointer' : 'not-allowed' }}>
-                        Add Earlier Finish
-                      </button>
-                    </span>
-                  </div>
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', margin: '8px 0 0', lineHeight: 1.5 }}>
-                    Each time through keeps its own date on your Shelf and in Stats. The dates above are for the latest.
-                    {entry.status === 'completed' && status === 'completed' ? ' Start It Again puts it back in progress without losing the finish you have.' : ''}
-                  </p>
-                </div>
-              )}
-
-              {isTV && (
-                <div>
-                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                    <div style={{ flex: '1 1 100px' }}><p style={label}>Season</p><input type="number" min={1} value={season} onChange={(e) => setSeason(e.target.value)} placeholder="—" style={inp} aria-label="Season" /></div>
-                    <div style={{ flex: '1 1 100px' }}><p style={label}>Episode</p><input type="number" min={1} value={episode} onChange={(e) => setEpisode(e.target.value)} placeholder="—" style={inp} aria-label="Episode" /></div>
-                  </div>
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: '6px 0 0', lineHeight: 1.5 }}>
-                    {tmdbId ? 'Saving converts season + episode into total episodes watched automatically.' : 'Add this show via search to auto-convert; otherwise set Progress below by hand.'}
-                  </p>
-                </div>
-              )}
-
-              {isManga && (
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  <div style={{ flex: '1 1 100px' }}><p style={label}>Volume</p><input type="number" min={0} value={volumeCurrent} onChange={(e) => setVolumeCurrent(e.target.value)} placeholder="—" style={inp} aria-label="Volume" /></div>
-                  <div style={{ flex: '1 1 100px' }}><p style={label}>Volumes Total</p><input type="number" min={0} value={volumeTotal} onChange={(e) => setVolumeTotal(e.target.value)} placeholder="—" style={inp} aria-label="Volumes Total" /></div>
-                </div>
-              )}
-
-              {(!hobby?.hideRating || !isPercent) && (
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                  {!hobby?.hideRating && (
-                    <div style={{ flex: '1 1 100px' }}><p style={label}>Rating /10</p><input type="number" min={0} max={10} step={0.5} value={rating} onChange={(e) => setRating(e.target.value)} placeholder="—" style={inp} aria-label="Rating /10" /></div>
-                  )}
-                  {!isPercent && !isRecipe && (
-                    <>
-                      <div style={{ flex: '1 1 100px' }}><p style={label}>Progress ({progUnit})</p><input type="number" min={0} aria-label={`Progress in ${progUnit}`} value={progressCurrent} onChange={(e) => setProgressCurrent(e.target.value)} style={inp} /></div>
-                      <div style={{ flex: '1 1 100px' }}><p style={label}>Total</p><input type="number" min={0} value={progressTotal} onChange={(e) => setProgressTotal(e.target.value)} placeholder="—" style={inp} aria-label="Total" /></div>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {isPercent && (
-                <ProjectChecklist items={checklist} accent={accent} onChange={persistChecklist} />
-              )}
-
-              {progressPct !== null && !isPercent && (
-                <div>
-                  <div style={{ height: 4, background: 'var(--bg-base)', border: '1px solid var(--border-dim)' }}>
-                    <div style={{ height: '100%', width: `${Math.min(100, progressPct)}%`, background: accent }} />
-                  </div>
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', textAlign: 'right', margin: '4px 0 0' }}>{progressPct}%</p>
-                </div>
-              )}
-
-              {readEstimate && (
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: 0, lineHeight: 1.5 }}>
-                  {readEstimate}
-                  {readingPace() === DEFAULT_READ_SEC_PER_PAGE && <> Time a page in <Link href="/settings" style={{ color: accent }}>Settings</Link> to use your own pace.</>}
-                </p>
-              )}
-
-              {!isCompleted && (
-                <div>
-                  <p style={label}>{isRecipe ? 'Notes for Next Time' : 'Notes'}</p>
-                  <textarea aria-label={isRecipe ? 'Notes for next time' : 'Notes'} value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} spellCheck autoCapitalize="sentences" placeholder={isRecipe ? 'Less salt, longer rest, double the sauce…' : 'Notes…'} style={{ ...inp, resize: 'vertical' }} />
-                </div>
-              )}
-
-              {note && <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-mid)', margin: 0 }}>{note}</p>}
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', borderTop: '1px solid var(--border-dim)', paddingTop: 14 }}>
-                <button onClick={remove} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', color: '#f87171', background: 'rgba(239,68,68,0.12)', border: '1px solid #f1595955', cursor: 'pointer' }}><Trash2 size={11} /> Delete</button>
-                <div style={{ flex: 1 }} />
-                {canRefetch && <button onClick={updateDetails} disabled={busy} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', color: 'var(--text-mid)', background: 'transparent', border: '1px solid var(--border-dim)', cursor: busy ? 'wait' : 'pointer' }}><Pencil size={11} /> Update Details</button>}
-                <button onClick={save} disabled={busy} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 22px', fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 700, letterSpacing: '0.05em', color: accent, background: `${accent}22`, border: `1px solid ${accent}`, borderLeft: `3px solid ${accent}`, cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.6 : 1 }}><Save size={12} /> {busy ? '…' : 'Save'}</button>
-              </div>
-            </div>
-          </div>
-
-          {/* Session log */}
-          <div>
-            <p style={{ ...label, marginBottom: 4 }}>{isRecipe ? 'Log a Cook' : 'Log a Session'}</p>
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', margin: '0 0 12px', lineHeight: 1.5 }}>
-              {isRecipe
-                ? 'Each log counts as one more time you made it. Time and notes are optional.'
-                : isGameEntry
-                ? 'How long you played — added to your hours.'
-                : byPosition
-                ? `How long you spent, and the ${posLabel.toLowerCase()} you got to. The ${progUnit} read are worked out from where you started.`
-                : `How long you spent${showSessionProgress ? `, and how much ${progUnit} you got through` : ''}.`}
-            </p>
-            {(() => {
-              const miniLabel: React.CSSProperties = { display: 'block', fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', marginBottom: 4 }
-              return (
-                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
-                  <div>
-                    <span style={miniLabel}>{isGameEntry ? 'Time played' : 'Time spent'}</span>
-                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                      <input type="number" min={0} value={sHours} onChange={(e) => setSHours(e.target.value)} placeholder="0" aria-label="Hours" style={{ ...inp, width: 56, textAlign: 'center' }} />
-                      <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>h</span>
-                      <input type="number" min={0} max={59} value={sMinutes} onChange={(e) => setSMinutes(e.target.value)} placeholder="0" aria-label="Minutes" style={{ ...inp, width: 56, textAlign: 'center' }} />
-                      <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>m</span>
-                    </div>
-                  </div>
-                  {byPosition && (
-                    <>
-                      <div>
-                        <span style={miniLabel}>From {posLabel.toLowerCase()}</span>
-                        <input type="number" min={0} value={sFrom} onChange={(e) => setSFrom(e.target.value)} placeholder={String(parseFloat(progressCurrent) || 0)} aria-label={`Starting ${posLabel.toLowerCase()}`} style={{ ...inp, width: 80 }} />
-                      </div>
-                      <div>
-                        <span style={miniLabel}>Got to {posLabel.toLowerCase()}</span>
-                        <input type="number" min={0} value={sProgress} onChange={(e) => setSProgress(e.target.value)} placeholder={posLabel} aria-label={`${posLabel} reached`} style={{ ...inp, width: 92 }} />
-                      </div>
-                    </>
-                  )}
-                  {showSessionProgress && !byPosition && (
-                    <div>
-                      <span style={miniLabel}>Progress (+{progUnit})</span>
-                      <input type="number" min={0} value={sProgress} onChange={(e) => setSProgress(e.target.value)} placeholder={`+${progUnit}`} aria-label={`Progress in ${progUnit}`} style={{ ...inp, width: 92 }} />
-                    </div>
-                  )}
-                  <div style={{ flex: '1 1 140px' }}>
-                    <span style={miniLabel}>Notes</span>
-                    <input value={sNotes} onChange={(e) => setSNotes(e.target.value)} placeholder={isRecipe ? 'How did it turn out? (optional)' : 'What did you do? (optional)'} style={{ ...inp, width: '100%' }} aria-label="Notes" />
-                  </div>
-                  <button onClick={addSession} disabled={busy} style={{ padding: '9px 18px', fontFamily: 'var(--font-body)', fontSize: 12, fontWeight: 700, letterSpacing: '0.05em', color: '#099bbe', background: '#099bbe22', border: '1px solid #099bbe', borderLeft: '3px solid #099bbe', cursor: busy ? 'wait' : 'pointer' }}>{isRecipe ? 'I Made This' : 'Log'}</button>
-                </div>
-              )
-            })()}
-            {sessions.map((s) => (
-              <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px', background: 'var(--bg-base)', border: '1px solid var(--border-dim)', marginBottom: 6 }}>
-                <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', flexShrink: 0 }}>{formatDay(s.date)}</span>
-                <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-mid)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {s.duration_minutes ? `${Math.floor(s.duration_minutes / 60)}h ${s.duration_minutes % 60}m ` : ''}{s.progress_logged && !isRecipe ? `· +${s.progress_logged} ` : ''}{s.notes ?? ''}
-                </span>
-                <button onClick={() => removeSession(s)} style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: 12, flexShrink: 0 }}>✕</button>
-              </div>
-            ))}
-          </div>
-
-          {/* Photos only for creative/manual hobbies (Projects, Fitness, Art) */}
+          {/* Photos only for creative/manual hobbies (Projects, Art, Cooking) */}
           {hobby?.manualOnly && <PhotoGallery entryId={entry.id} accent={accent} photos={photos} onPhotosChange={setPhotos} />}
         </div>
       </div>
+
+      {editOpen && (
+        <EditDetailsDialog entry={entry} hobby={hobby} totalLabel={totalLabelFor(entry, hobby, subtype)}
+          onClose={() => setEditOpen(false)} onChanged={onChanged} onDeleted={onBack} />
+      )}
     </div>
   )
 }
-
-const CLIP_SM = 'polygon(12px 0%, 100% 0%, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0% 100%, 0% 12px)'

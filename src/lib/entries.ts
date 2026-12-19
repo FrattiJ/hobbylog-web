@@ -83,6 +83,19 @@ export async function updateEntry(id: string, patch: Partial<WebEntry>, opts: { 
   if (error) throw error
 }
 
+/**
+ * Merge keys into an entry's metadata. The stored copy is read first, so a page
+ * holding an older copy (one that predates a review or checklist saved since)
+ * never writes over another key. `extra` goes in the same update.
+ */
+export async function patchEntryMetadata(id: string, patch: Record<string, unknown>, extra: Partial<WebEntry> = {}): Promise<Record<string, unknown>> {
+  const { data, error } = await supabase.from('web_entries').select('metadata').eq('id', id).single()
+  if (error) throw error
+  const metadata = { ...((data?.metadata as Record<string, unknown> | null) ?? {}), ...patch }
+  await updateEntry(id, { ...extra, metadata })
+  return metadata
+}
+
 // Re-fetch cover + metadata for an entry by looking its title up in the catalog.
 // Fills a missing cover and refreshes metadata/total; returns the applied patch.
 export async function refetchDetails(entry: WebEntry): Promise<Partial<WebEntry> | null> {

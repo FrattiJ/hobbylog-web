@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import { reviewOf } from './review'
 import { currentUserId } from './currentUser'
 import { getAllEntries } from './db'
 import { getWorkoutNotes, listBodyweight, listExercises, listWorkouts } from './fitness/db'
@@ -54,6 +55,7 @@ async function entrySheets(hobbies: HobbyCategory[]): Promise<Sheet[]> {
       'Started',
       'Completed',
       'Notes',
+      ...(isRecipe ? [] : ['Review']),
       'Source',
       'External ID',
       'Added',
@@ -83,6 +85,7 @@ async function entrySheets(hobbies: HobbyCategory[]): Promise<Sheet[]> {
         iso(e.date_started),
         iso(e.date_completed),
         e.notes ?? '',
+        ...(isRecipe ? [] : [reviewOf(e)]),
         e.external_source ?? '',
         e.external_id ?? '',
         iso(e.created_at),
