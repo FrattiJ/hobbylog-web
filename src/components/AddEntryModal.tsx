@@ -1,17 +1,17 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { X, ArrowLeft, Upload, Eye, EyeOff } from 'lucide-react'
-import { HOBBY_MAP, BOOK_SUBTYPES, BOOK_SUBTYPE_MAP, statusesFor, statusLabelFor } from '@/lib/hobbies'
+import { ArrowLeft, Upload, Eye, EyeOff, Search } from 'lucide-react'
+import { HOBBY_MAP, BOOK_SUBTYPES, BOOK_SUBTYPE_MAP, STATUS_COLORS, statusesFor, statusLabelFor } from '@/lib/hobbies'
 import { EMPTY_RECIPE, recipeMetadata, type RecipeData } from '@/lib/recipe'
 import RecipeFields from './RecipeFields'
 import { insertEntry, moveEntryToRank } from '@/lib/db'
 import { searchCatalog, searchTypeFor, fetchCatalogDetails, type CatalogHit } from '@/lib/search'
 import { compressImage } from '@/lib/image'
-import { CLIP } from './MechCard'
+import Dialog from './ui/Dialog'
+import { accentVar } from './ui/accent'
 import ProjectChecklist, { type ChecklistItem } from './ProjectChecklist'
 import type { HobbyCategory, EntryStatus, BookSubtype } from '@/types/database'
-import { useEscape } from '@/lib/useEscape'
 import { todayIso } from '@/lib/format'
 
 export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
@@ -22,7 +22,6 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
 }) {
   const hobby = HOBBY_MAP[hobbyId]
   const accent = hobby.accent
-  useEscape(onClose)
 
   const [bookSubtype, setBookSubtype] = useState<BookSubtype>('book')
   const [query, setQuery] = useState('')
@@ -51,6 +50,8 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
   const [saving, setSaving] = useState(false)
   const [enriching, setEnriching] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Typing a title in yourself, for something the catalog does not have.
+  const [manual, setManual] = useState(false)
   const seq = useRef(0)
   const coverFileRef = useRef<HTMLInputElement>(null)
 
@@ -126,10 +127,10 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
   }
 
   async function save() {
-    if (!title.trim()) { setError('Title is required'); return }
-    setSaving(true); setError(null)
+    if (!title.trim()) { setError('Give it a title first.'); return }
     const today = todayIso()
     if (status === 'completed' && dateStarted && (dateCompleted || today) < dateStarted) { setError('The finish date is before the start date.'); return }
+    setSaving(true); setError(null)
     // Percent-based projects: a checklist added here sets the initial % + status.
     let effStatus = status
     // A recipe added as already made has been made once.
@@ -176,220 +177,220 @@ export default function AddEntryModal({ hobbyId, onClose, onAdded, onBack }: {
       }
       onAdded()
       onClose()
-    } catch { setError('Failed to save.'); setSaving(false) }
+    } catch { setError('Could not add it. Check your connection and try again.'); setSaving(false) }
   }
 
-  const inp: React.CSSProperties = {
-    width: '100%', background: 'var(--bg-base)', border: '1px solid var(--border-dim)',
-    borderLeft: `2px solid ${accent}66`, padding: '9px 12px', color: 'var(--text-hi)',
-    fontSize: 14, fontFamily: 'var(--font-body)', outline: 'none',
+  // Catalog hobbies start on the search; the form opens on a pick, already
+  // filled in, or on "Add it by hand". Projects, art and recipes have no
+  // catalog, so they open straight on the form.
+  const onSearchStep = !!searchType && !selected && !manual
+  const kindLabel = hobbyId === 'books' ? BOOK_SUBTYPE_MAP[bookSubtype].label : hobby.label
+
+  function byHand() {
+    setManual(true)
+    if (!title) setTitle(query.trim())
   }
-  const label: React.CSSProperties = { fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 6px' }
-  const pill = (active: boolean, c: string): React.CSSProperties => ({ padding: '5px 10px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', background: active ? `${c}22` : 'transparent', border: `1px solid ${active ? c : 'var(--border-dim)'}`, color: active ? c : 'var(--text-dim)', cursor: 'pointer' })
+  function backToSearch() {
+    setSelected(null); setManual(false); setTitle(''); setCoverUrl(''); setProgressTotal(''); setGameTTB(''); setTtbTiers(null)
+  }
+
+  const lead = !onSearchStep && searchType
+    ? <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={backToSearch} aria-label="Back to the search"><ArrowLeft size={18} aria-hidden="true" /></button>
+    : onBack
+      ? <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onBack} aria-label="Pick a different hobby"><ArrowLeft size={18} aria-hidden="true" /></button>
+      : undefined
+
+  const subtypeChips = hobbyId === 'books' && (
+    <div className="field">
+      <span className="label" id="add-type-label">Type</span>
+      <div className="chips" role="group" aria-labelledby="add-type-label">
+        {BOOK_SUBTYPES.map((st) => (
+          <button key={st.id} type="button" className="chip" aria-pressed={bookSubtype === st.id} onClick={() => setBookSubtype(st.id)}>{st.label}</button>
+        ))}
+      </div>
+    </div>
+  )
 
   return (
-    <div onClick={(e) => { if (e.currentTarget === e.target) onClose() }}
-      role="dialog" aria-modal="true" aria-label="Add entry"
-      style={{ overscrollBehavior: 'contain', position: 'fixed', inset: 0, zIndex: 70, background: 'var(--overlay)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '24px 16px', overflowY: 'auto' }}>
-      <div style={{ width: '100%', maxWidth: 520, padding: '1px', clipPath: CLIP, background: `${accent}55` }}>
-        <div style={{ background: 'var(--bg-card)', clipPath: CLIP, padding: 20, position: 'relative' }}>
-          <div style={{ position: 'absolute', top: 0, left: 0, width: 14, height: 14, background: accent, clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              {onBack && (
-                <button onClick={onBack} title="Pick a different category" style={{ color: accent, background: 'none', border: 'none', cursor: 'pointer', padding: 4, flexShrink: 0 }} aria-label="Pick a different category"><ArrowLeft size={16} /></button>
-              )}
-              <div>
-                <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: 0 }}>Add</p>
-                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 18, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: 0 }}>
-                  {(hobbyId === 'books' ? BOOK_SUBTYPE_MAP[bookSubtype].label : hobby.label).toUpperCase()}
-                </h2>
+    <Dialog title={`Add to ${hobby.pluralLabel}`} onClose={onClose} width={540} lead={lead}
+      footer={onSearchStep ? undefined : (
+        <>
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" onClick={save} disabled={saving || !title.trim()}>{saving ? 'Adding…' : `Add ${kindLabel}`}</button>
+        </>
+      )}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, ...accentVar(accent) }}>
+        {onSearchStep ? (
+          <>
+            {subtypeChips}
+            <div className="field">
+              <label className="label" htmlFor="add-search">Search for a title</label>
+              <div style={{ position: 'relative' }}>
+                <Search size={16} aria-hidden="true" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)' }} />
+                <input id="add-search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${hobby.pluralLabel.toLowerCase()}`} autoFocus autoComplete="off" style={{ paddingLeft: 36 }} />
               </div>
             </div>
-            <button onClick={onClose} aria-label="Close" style={{ color: 'var(--text-dim)', background: 'none', border: 'none', cursor: 'pointer', padding: 8 }}><X size={16} /></button>
-          </div>
+            <div aria-live="polite">
+              {searching && results.length === 0 && <p className="hint">Searching…</p>}
+              {!searching && query.trim().length >= 2 && results.length === 0 && <p className="hint">No matches for “{query.trim()}”.</p>}
+              {results.length > 0 && (
+                <ul className="rows" style={{ maxHeight: 320, overflowY: 'auto' }}>
+                  {results.map((r) => (
+                    <li key={`${r.external_source}-${r.external_id}`}>
+                      <button type="button" className="row" onClick={() => pick(r)} style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit', padding: 8 }}>
+                        {r.cover_url
+                          // eslint-disable-next-line @next/next/no-img-element
+                          ? <img src={r.cover_url} alt="" width={32} height={48} style={{ width: 32, height: 48, objectFit: 'cover', flexShrink: 0 }} loading="lazy" decoding="async" />
+                          : <span style={{ width: 32, height: 48, background: 'var(--bg-base)', flexShrink: 0 }} />}
+                        <span className="row-main">
+                          <span className="row-title" style={{ display: 'block' }}>{r.title}</span>
+                          {r.year && <span className="row-sub" style={{ display: 'block' }}>{r.year}</span>}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <p className="hint">
+              Not in the catalog? <button type="button" className="link-btn" onClick={byHand}>Add it by hand</button>
+            </p>
+          </>
+        ) : (
+          <>
+            {selected && (
+              <div className="row" style={{ background: 'var(--bg-base)' }}>
+                {coverUrl
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={coverUrl} alt="" width={40} height={60} style={{ width: 40, height: 60, objectFit: 'cover', flexShrink: 0 }} />
+                  : null}
+                <span className="row-main">
+                  <span className="row-title" style={{ display: 'block' }}>{selected.title}</span>
+                  <span className="row-sub" style={{ display: 'block' }}>{[selected.year, enriching ? 'Fetching details…' : null].filter(Boolean).join(' · ') || 'From the catalog'}</span>
+                </span>
+                <button type="button" className="link-btn" onClick={backToSearch}>Change</button>
+              </div>
+            )}
+            {!selected && subtypeChips}
 
-          {hobbyId === 'books' && (
-            <div style={{ marginBottom: 14 }}>
-              <p style={label}>Type</p>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {BOOK_SUBTYPES.map((s) => (
-                  <button key={s.id} onClick={() => setBookSubtype(s.id)} style={pill(bookSubtype === s.id, accent)}>{s.label}</button>
+            <div className="field">
+              <label className="label" htmlFor="add-title">Title</label>
+              <input id="add-title" className="input" value={title} onChange={(e) => { setTitle(e.target.value); setSelected(null) }} placeholder={isRecipe ? 'Recipe name' : 'Title'} autoFocus={!selected} required />
+            </div>
+
+            <div className="field">
+              <span className="label" id="add-status-label">Status</span>
+              <div className="chips" role="group" aria-labelledby="add-status-label">
+                {statusesFor(hobby).map((st) => (
+                  <button key={st} type="button" className="chip" aria-pressed={status === st} onClick={() => setStatus(st)} style={accentVar(STATUS_COLORS[st])}>{statusLabelFor(hobby, st)}</button>
                 ))}
               </div>
             </div>
-          )}
 
-          {searchType && !selected && (
-            <div style={{ marginBottom: 14 }}>
-              <p style={label}>Search {hobby.pluralLabel}</p>
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Type a title…" style={inp} autoFocus aria-label="Type a title" />
-              {(searching || results.length > 0) && (
-                <div style={{ marginTop: 6, border: '1px solid var(--border-dim)', maxHeight: 240, overflowY: 'auto' }}>
-                  {searching && results.length === 0 && <div style={{ padding: 10, fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>Searching…</div>}
-                  {results.map((r) => (
-                    <button key={`${r.external_source}-${r.external_id}`} onClick={() => pick(r)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: 8, textAlign: 'left', background: 'transparent', border: 'none', borderBottom: '1px solid var(--border-dim)', cursor: 'pointer' }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-base)')}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
-                      {r.cover_url
-                        // eslint-disable-next-line @next/next/no-img-element
-                        ? <img src={r.cover_url} alt="" style={{ width: 30, height: 44, objectFit: 'cover', flexShrink: 0 }} loading="lazy" decoding="async" />
-                        : <div style={{ width: 30, height: 44, background: 'var(--bg-base)', flexShrink: 0 }} />}
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-hi)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.title}</div>
-                        <div style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>{r.year ?? ''}</div>
-                      </div>
-                    </button>
-                  ))}
+            {(status === 'in_progress' || status === 'completed') && (
+              <div className="field-row">
+                <div className="field">
+                  <label className="label" htmlFor="add-date-started">{status === 'completed' ? 'Started (optional)' : 'Started'}</label>
+                  <input id="add-date-started" className="input" type="date" max={todayIso()} value={dateStarted || (status === 'in_progress' ? todayIso() : '')} onChange={(e) => setDateStarted(e.target.value)} />
                 </div>
-              )}
-            </div>
-          )}
-
-          <div style={{ marginBottom: 14 }}>
-            <p style={label}>Title *</p>
-            <input value={title} onChange={(e) => { setTitle(e.target.value); setSelected(null) }} placeholder={isRecipe ? 'Recipe name…' : 'Entry title…'} style={inp} aria-label="Title" />
-          </div>
-
-          <div style={{ marginBottom: 14 }}>
-            <p style={label}>Status</p>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {statusesFor(hobby).map((s) => (
-                <button key={s} onClick={() => setStatus(s)} style={pill(status === s, accent)}>{statusLabelFor(hobby, s)}</button>
-              ))}
-            </div>
-          </div>
-
-          {(status === 'in_progress' || status === 'completed') && (
-            <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-              <div style={{ flex: 1 }}>
-                <label htmlFor="add-date-started" style={{ ...label, display: 'block' }}>{status === 'completed' ? 'Started (optional)' : 'Started'}</label>
-                <input id="add-date-started" type="date" max={todayIso()} value={dateStarted || (status === 'in_progress' ? todayIso() : '')}
-                  onChange={(e) => setDateStarted(e.target.value)} style={inp} />
+                {status === 'completed' && (
+                  <div className="field">
+                    <label className="label" htmlFor="add-date-completed">{isRecipe ? 'First made' : statusLabelFor(hobby, 'completed')}</label>
+                    <input id="add-date-completed" className="input" type="date" max={todayIso()} value={dateCompleted || todayIso()} onChange={(e) => setDateCompleted(e.target.value)} />
+                  </div>
+                )}
               </div>
-              {status === 'completed' && (
-                <div style={{ flex: 1 }}>
-                  <label htmlFor="add-date-completed" style={{ ...label, display: 'block' }}>{isRecipe ? 'First made' : statusLabelFor(hobby, 'completed')}</label>
-                  <input id="add-date-completed" type="date" max={todayIso()} value={dateCompleted || todayIso()}
-                    onChange={(e) => setDateCompleted(e.target.value)} style={inp} />
-                </div>
-              )}
-            </div>
-          )}
-
-          {status === 'backlog' && (
-            <div style={{ marginBottom: 14 }}>
-              <p style={label}>{isRecipe ? 'To-Try Rank (optional)' : 'Backlog Rank (optional)'}</p>
-              <input type="number" min={1} value={rankInput} onChange={(e) => setRankInput(e.target.value)} placeholder="Added to the bottom" style={inp} aria-label="Backlog rank" />
-            </div>
-          )}
-
-          {hobbyId === 'games' && ttbTiers && (
-            <div style={{ marginBottom: 14 }}>
-              <p style={label}>Completion Time</p>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {([['Rushed', 'hastily'], ['Main', 'normally'], ['100%', 'completely']] as const).map(([lbl, key]) => {
-                  const v = ttbTiers[key]
-                  if (v == null) return null
-                  return <button key={key} onClick={() => setGameTTB(String(v))} style={pill(gameTTB === String(v), accent)}>{lbl} · {v}h</button>
-                })}
-              </div>
-            </div>
-          )}
-
-          {(!hobby.hideRating || isGame || showTotal) && (
-            <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-              {!hobby.hideRating && (
-                <div style={{ flex: 1 }}>
-                  <p style={label}>Rating /10</p>
-                  <input type="number" min={0} max={10} step={0.5} value={rating} onChange={(e) => setRating(e.target.value)} placeholder="—" style={inp} aria-label="Rating /10" />
-                </div>
-              )}
-              {isGame && (
-                <div style={{ flex: 1 }}>
-                  <p style={label}>Time to Beat (hrs)</p>
-                  <input type="number" min={0} step={0.5} value={gameTTB} onChange={(e) => setGameTTB(e.target.value)} placeholder={enriching ? '…' : '—'} style={inp} aria-label="Time to beat in hours" />
-                </div>
-              )}
-              {showTotal && (
-                <div style={{ flex: 1 }}>
-                  <p style={label}>Total ({totalUnit})</p>
-                  <input type="number" min={0} aria-label={`Total ${totalUnit}`} value={progressTotal} onChange={(e) => setProgressTotal(e.target.value)} placeholder={enriching ? 'Fetching…' : '—'} style={inp} />
-                </div>
-              )}
-            </div>
-          )}
-
-          {hobbyId === 'books' && bookSubtype === 'manga' && (
-            <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-              <div style={{ flex: 1 }}>
-                <p style={label}>Volume</p>
-                <input type="number" min={0} value={volumeCurrent} onChange={(e) => setVolumeCurrent(e.target.value)} placeholder="—" style={inp} aria-label="Volume" />
-              </div>
-              <div style={{ flex: 1 }}>
-                <p style={label}>Volumes Total</p>
-                <input type="number" min={0} value={volumeTotal} onChange={(e) => setVolumeTotal(e.target.value)} placeholder="—" style={inp} aria-label="Volumes Total" />
-              </div>
-            </div>
-          )}
-
-          {isRecipe && (
-            <div style={{ marginBottom: 14 }}>
-              <RecipeFields value={recipe} onChange={setRecipe} accent={accent} />
-            </div>
-          )}
-
-          {hobby.percentBased && (
-            <div style={{ marginBottom: 14 }}>
-              <ProjectChecklist items={checklist} accent={accent} onChange={setChecklist} />
-            </div>
-          )}
-
-          <div style={{ marginBottom: 14 }}>
-            <p style={label}>{isRecipe ? 'Photo' : 'Cover'}</p>
-            <div style={{ display: 'flex', gap: 6 }}>
-              <input value={coverUrl.startsWith('data:') ? '(uploaded image)' : coverUrl} onChange={(e) => setCoverUrl(e.target.value)} placeholder="Paste an image URL…" style={{ ...inp, flex: 1, minWidth: 0 }} aria-label="Paste an image URL" />
-              {coverUrl.startsWith('data:') && (
-                <button type="button" onClick={() => setCoverUrl('')} title="Remove image"
-                  style={{ flexShrink: 0, padding: '0 10px', fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', background: 'transparent', border: '1px solid var(--border-dim)', cursor: 'pointer' }} aria-label="Remove image">
-                  Clear
-                </button>
-              )}
-              <button type="button" onClick={() => coverFileRef.current?.click()} title="Upload an image"
-                style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 5, padding: '0 12px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.02em', color: accent, background: `${accent}22`, border: `1px solid ${accent}`, cursor: 'pointer' }} aria-label="Upload an image">
-                <Upload size={13} /> Upload
-              </button>
-            </div>
-            {coverUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={coverUrl} alt="" style={{ marginTop: 8, height: 84, width: 'auto', objectFit: 'cover', border: `1px solid ${accent}44` }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} loading="lazy" decoding="async" />
             )}
-            <input ref={coverFileRef} type="file" accept="image/*" style={{ display: 'none' }}
-              onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { setCoverUrl(await compressImage(f, 600)) } catch { /* bad image */ } if (coverFileRef.current) coverFileRef.current.value = '' }} />
-          </div>
 
-          <div style={{ marginBottom: 16 }}>
-            <p style={label}>{isRecipe ? 'Notes for Next Time' : 'Notes'}</p>
-            <textarea aria-label={isRecipe ? 'Notes for next time' : 'Notes'} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} spellCheck autoCapitalize="sentences" placeholder={isRecipe ? 'Less salt, longer rest, double the sauce…' : '—'} style={{ ...inp, resize: 'vertical' }} />
-          </div>
+            {status === 'backlog' && (
+              <div className="field">
+                <label className="label" htmlFor="add-rank">{isRecipe ? 'To-try rank (optional)' : 'Backlog rank (optional)'}</label>
+                <input id="add-rank" className="input" type="number" inputMode="numeric" min={1} value={rankInput} onChange={(e) => setRankInput(e.target.value)} placeholder="Goes to the bottom" />
+              </div>
+            )}
 
-          <button type="button" onClick={() => setIsPrivate((v) => !v)}
-            title={isPrivate ? 'Only you can see this — click to share with friends' : 'Friends can see this — click to make it private'}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', marginBottom: 16, padding: '10px 12px', background: isPrivate ? '#f1595914' : 'transparent', border: `1px solid ${isPrivate ? '#f1595966' : 'var(--border-dim)'}`, borderLeft: isPrivate ? '3px solid #f15959' : '1px solid var(--border-dim)', color: isPrivate ? '#f15959' : 'var(--text-mid)', cursor: 'pointer', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.02em', textAlign: 'left' }} aria-label={isPrivate ? 'Only you can see this — click to share with friends' : 'Friends can see this — click to make it private'}>
-            {isPrivate ? <EyeOff size={14} /> : <Eye size={14} style={{ color: 'var(--text-dim)' }} />}
-            <span style={{ flex: 1 }}>{isPrivate ? 'Private — hidden from friends' : 'Visible to friends'}</span>
-            <span style={{ fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.05em' }}>{isPrivate ? 'Private' : 'Shared'}</span>
-          </button>
+            {hobbyId === 'games' && ttbTiers && (
+              <div className="field">
+                <span className="label" id="add-ttb-label">Completion time</span>
+                <div className="chips" role="group" aria-labelledby="add-ttb-label">
+                  {([['Rushed', 'hastily'], ['Main', 'normally'], ['100%', 'completely']] as const).map(([lbl, key]) => {
+                    const v = ttbTiers[key]
+                    if (v == null) return null
+                    return <button key={key} type="button" className="chip" aria-pressed={gameTTB === String(v)} onClick={() => setGameTTB(String(v))}>{lbl} · {v}h</button>
+                  })}
+                </div>
+              </div>
+            )}
 
-          {error && <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#f87171', margin: '0 0 12px' }}>✗ {error}</p>}
+            {(!hobby.hideRating || isGame || showTotal) && (
+              <div className="field-row">
+                {!hobby.hideRating && (
+                  <div className="field">
+                    <label className="label" htmlFor="add-rating">Rating out of 10</label>
+                    <input id="add-rating" className="input" type="number" inputMode="decimal" min={0} max={10} step={0.5} value={rating} onChange={(e) => setRating(e.target.value)} placeholder="None" />
+                  </div>
+                )}
+                {isGame && (
+                  <div className="field">
+                    <label className="label" htmlFor="add-ttb">Time to beat (hours)</label>
+                    <input id="add-ttb" className="input" type="number" inputMode="decimal" min={0} step={0.5} value={gameTTB} onChange={(e) => setGameTTB(e.target.value)} placeholder={enriching ? 'Fetching…' : 'Not set'} />
+                  </div>
+                )}
+                {showTotal && (
+                  <div className="field">
+                    <label className="label" htmlFor="add-total">Total ({totalUnit})</label>
+                    <input id="add-total" className="input" type="number" inputMode="decimal" min={0} value={progressTotal} onChange={(e) => setProgressTotal(e.target.value)} placeholder={enriching ? 'Fetching…' : 'Not set'} />
+                  </div>
+                )}
+              </div>
+            )}
 
-          <button onClick={save} disabled={saving || !title.trim()}
-            style={{ width: '100%', padding: '11px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 700, letterSpacing: '0.05em', color: accent, background: `${accent}22`, border: `1px solid ${accent}`, borderLeft: `3px solid ${accent}`, cursor: saving ? 'wait' : 'pointer', opacity: saving || !title.trim() ? 0.5 : 1 }}>
-            {saving ? 'Saving…' : 'Add Entry'}
-          </button>
-        </div>
+            {hobbyId === 'books' && bookSubtype === 'manga' && (
+              <div className="field-row">
+                <div className="field">
+                  <label className="label" htmlFor="add-vol">Volume</label>
+                  <input id="add-vol" className="input" type="number" inputMode="numeric" min={0} value={volumeCurrent} onChange={(e) => setVolumeCurrent(e.target.value)} placeholder="Not set" />
+                </div>
+                <div className="field">
+                  <label className="label" htmlFor="add-vols">Volumes in total</label>
+                  <input id="add-vols" className="input" type="number" inputMode="numeric" min={0} value={volumeTotal} onChange={(e) => setVolumeTotal(e.target.value)} placeholder="Not set" />
+                </div>
+              </div>
+            )}
+
+            {isRecipe && <RecipeFields value={recipe} onChange={setRecipe} accent={accent} />}
+            {hobby.percentBased && <ProjectChecklist items={checklist} accent={accent} onChange={setChecklist} />}
+
+            <div className="field">
+              <label className="label" htmlFor="add-cover">{isRecipe ? 'Photo' : 'Cover'}</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input id="add-cover" className="input" value={coverUrl.startsWith('data:') ? '(uploaded image)' : coverUrl} onChange={(e) => setCoverUrl(e.target.value)} placeholder="Paste an image link" style={{ flex: 1, minWidth: 0 }} />
+                {coverUrl.startsWith('data:') && <button type="button" className="btn" onClick={() => setCoverUrl('')}>Clear</button>}
+                <button type="button" className="btn" onClick={() => coverFileRef.current?.click()}><Upload size={15} aria-hidden="true" /> Upload</button>
+              </div>
+              {coverUrl && !selected && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={coverUrl} alt="" style={{ marginTop: 4, height: 84, width: 'auto', objectFit: 'cover' }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} loading="lazy" decoding="async" />
+              )}
+              <input ref={coverFileRef} type="file" accept="image/*" hidden
+                onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { setCoverUrl(await compressImage(f, 600)) } catch { setError('Could not read that image.') } if (coverFileRef.current) coverFileRef.current.value = '' }} />
+            </div>
+
+            <div className="field">
+              <label className="label" htmlFor="add-notes">{isRecipe ? 'Notes for next time' : 'Notes'}</label>
+              <textarea id="add-notes" className="textarea" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} spellCheck autoCapitalize="sentences" placeholder={isRecipe ? 'Less salt, longer rest, double the sauce' : 'Optional'} style={{ minHeight: 64 }} />
+            </div>
+
+            <button type="button" className="btn" aria-pressed={isPrivate} onClick={() => setIsPrivate((v) => !v)}
+              style={{ justifyContent: 'flex-start', ...(isPrivate ? accentVar('var(--danger)') : {}) }}>
+              {isPrivate ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+              {isPrivate ? 'Only you. Hidden from friends' : 'You and your friends can see it'}
+            </button>
+
+            {error && <p role="alert" style={{ margin: 0, fontSize: 14, color: 'var(--danger)' }}>{error}</p>}
+          </>
+        )}
       </div>
-    </div>
+    </Dialog>
   )
 }

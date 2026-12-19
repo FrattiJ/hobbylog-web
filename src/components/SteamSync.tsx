@@ -15,7 +15,7 @@ type Prefs = { sync: boolean; import: boolean }
 // Games-only. Honors the user's Steam prefs (set on the Import page): sync
 // playtimes, auto-import new purchases, both, or neither. The button does an
 // explicit run; on mount it also runs the enabled actions quietly (throttled).
-export default function SteamSync({ accent, onSynced }: { accent: string; onSynced: () => void }) {
+export default function SteamSync({ onSynced }: { onSynced: () => void }) {
   const router = useRouter()
   const [steamId, setSteamId] = useState<string | null>(null)
   const [prefs, setPrefs] = useState<Prefs>({ sync: true, import: false })
@@ -73,9 +73,8 @@ export default function SteamSync({ accent, onSynced }: { accent: string; onSync
     : prefs.sync ? 'Update playtimes on games you already track'
     : 'Choose your Steam sync options'
   return (
-    <button onClick={() => run(steamId, prefs, false)} disabled={busy} title={title}
-      style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '9px 16px', background: 'transparent', border: `1px solid ${accent}66`, borderLeft: `3px solid ${accent}`, color: accent, fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.05em', cursor: busy ? 'wait' : 'pointer' }} aria-label={title}>
-      <RefreshCw size={13} style={busy ? { animation: 'spin 0.9s linear infinite' } : undefined} /> {busy ? 'Syncing…' : label}
+    <button type="button" className="btn" onClick={() => run(steamId, prefs, false)} disabled={busy} title={title} aria-label={title}>
+      <RefreshCw size={15} aria-hidden="true" style={busy ? { animation: 'spin 0.9s linear infinite' } : undefined} /> {busy ? 'Syncing…' : label}
     </button>
   )
 }

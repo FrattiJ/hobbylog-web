@@ -1,13 +1,15 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, ArrowUp, ArrowDown, ListOrdered, GripVertical, ChevronUp, ChevronDown, CheckSquare, Trash2, X, LayoutGrid, List } from 'lucide-react'
+import { Plus, ArrowUp, ArrowDown, ListOrdered, GripVertical, ChevronUp, ChevronDown, CheckSquare, Trash2, X, LayoutGrid, List, SlidersHorizontal } from 'lucide-react'
 import EntryCard from './EntryCard'
 import CoverTile from './CoverTile'
 import ShelfWall from './ShelfWall'
 import AddEntryModal from './AddEntryModal'
 import SteamSync from './SteamSync'
 import { useToast } from './Toast'
+import Dialog from './ui/Dialog'
+import { accentVar } from './ui/accent'
 import type { Entry, HobbyCategory, EntryStatus, BookSubtype } from '@/types/database'
 import { HOBBY_MAP, BOOK_SUBTYPES, STATUS_COLORS, statusesFor, statusLabelFor } from '@/lib/hobbies'
 import { MEAL_TAGS, readRecipe } from '@/lib/recipe'
@@ -121,6 +123,7 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const { error: toastError, success: toastSuccess } = useToast()
   const confirm = useConfirm()
 
@@ -270,22 +273,10 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
     if (!isNaN(target)) moveTo(index, target - 1)
   }
 
-  const inp = {
-    background: 'var(--bg-card)',
-    border: '1px solid var(--border-dim)',
-    borderLeft: `2px solid ${hobby.accent}66`,
-    padding: '8px 14px',
-    color: 'var(--text-hi)',
-    fontSize: 14,
-    fontFamily: 'var(--font-body)',
-    letterSpacing: '0.02em',
-    outline: 'none',
-    width: '100%',
-  }
-
   if (loading) {
     return (
       <div className="page" aria-busy="true" aria-label="Loading">
+        <div className="page-head"><h1 className="page-title">{hobby.pluralLabel}</h1></div>
         <div className="cover-grid">
           {[...Array(12)].map((_, i) => (
             <div key={i} className="mech-skeleton" style={{ aspectRatio: '2 / 3', animationDelay: `${i * 80}ms` }} />
@@ -295,69 +286,100 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
     )
   }
 
-  const tab = (active: boolean, color: string): React.CSSProperties => ({
-    display: 'inline-flex', alignItems: 'center', gap: 8, padding: '7px 12px',
-    fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: active ? 600 : 500,
-    background: active ? `${color}1f` : 'transparent',
-    border: `1px solid ${active ? color : 'var(--border-dim)'}`,
-    color: active ? color : 'var(--text-mid)', cursor: 'pointer', transition: 'var(--t-fast)',
-  })
-  const tabCount: React.CSSProperties = { fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-dim)' }
-  const tool: React.CSSProperties = {
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, height: 38, padding: '0 12px',
-    fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 500,
-    background: 'var(--bg-card)', border: '1px solid var(--border-dim)', color: 'var(--text-mid)', cursor: 'pointer',
-  }
   const finished = entries.filter((e) => e.status === 'completed').length
+  // Narrowing filters in use, for the count on the phone's Filters button.
+  const activeFilters = (lengthFilter !== 'all' ? 1 : 0) + (activeGenre ? 1 : 0)
+  const showShelf = view === 'grid' && statusFilter === 'completed' && sortBy === 'recent' && !selectMode && !isRecipe
+
+  const sortControls = (
+    <>
+      <select className="select select-tool" value={sortBy} aria-label="Sort by" onChange={(e) => handleSortChange(e.target.value as SortOption)}>
+        {sortOptions.map((o) => <option key={o.id} value={o.id}>Sort: {o.label}</option>)}
+      </select>
+      <button type="button" className="btn btn-icon" onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+        aria-label={sortDir === 'asc' ? 'Sorted ascending. Switch to descending' : 'Sorted descending. Switch to ascending'} title={sortDir === 'asc' ? 'Ascending' : 'Descending'}>
+        {sortDir === 'asc' ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+      </button>
+    </>
+  )
+  // Narrow by length and genre. Each appears only when the library has
+  // something for it to work on, and is outlined while it is in use.
+  const hasNarrow = !rankMode && (anyLength || genreOptions.length > 1 || !!activeGenre)
+  const narrowControls = hasNarrow && (
+    <>
+      {anyLength && (
+        <select className={`select select-tool${lengthFilter !== 'all' ? ' on' : ''}`} value={lengthFilter} aria-label={isRecipe ? 'Filter by cook time' : 'Filter by length'}
+          onChange={(e) => setLengthFilter(e.target.value)}>
+          <option value="all">{isRecipe ? 'Any cook time' : 'Any length'}</option>
+          {lengthBands.map((b) => <option key={b.id} value={b.id}>{b.label} ({lengthCounts.get(b.id) ?? 0})</option>)}
+        </select>
+      )}
+      {(genreOptions.length > 1 || activeGenre) && (
+        <select className={`select select-tool${activeGenre ? ' on' : ''}`} value={activeGenre ?? 'all'} aria-label="Filter by genre"
+          onChange={(e) => setGenreFilter(e.target.value)}>
+          <option value="all">Any genre</option>
+          {genreOptions.map((g) => <option key={g.genre} value={g.genre}>{g.genre} ({g.count})</option>)}
+        </select>
+      )}
+    </>
+  )
+  const viewToggle = !rankMode && (
+    <div className="segmented" role="group" aria-label="View">
+      {([['grid', LayoutGrid, 'Covers'], ['list', List, 'List']] as const).map(([id, Icon, label]) => (
+        <button key={id} type="button" className="btn btn-icon" onClick={() => setView(id)} aria-pressed={view === id} aria-label={`${label} view`} title={`${label} view`}>
+          <Icon size={18} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  )
+  const modeButtons = (
+    <>
+      {statusFilter === 'backlog' && (
+        <button type="button" className="btn" onClick={() => setRankMode((v) => !v)} aria-pressed={rankMode}>
+          <ListOrdered size={16} aria-hidden="true" />
+          {rankMode ? 'Done Ranking' : isRecipe ? 'Rank To-Try List' : 'Rank Backlog'}
+        </button>
+      )}
+      {!rankMode && entries.length > 0 && (
+        <button type="button" className="btn" onClick={() => (selectMode ? exitSelect() : setSelectMode(true))} aria-pressed={selectMode}>
+          <CheckSquare size={16} aria-hidden="true" />
+          {selectMode ? 'Done Selecting' : 'Select'}
+        </button>
+      )}
+    </>
+  )
 
   return (
-    <div className="page">
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
-        <div style={{ minWidth: 0 }}>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-hi)', margin: 0 }}>
-            {hobby.pluralLabel.toUpperCase()}
-          </h1>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', margin: '4px 0 0' }}>
+    <div className="page" style={accentVar(hobby.accent)}>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">{hobby.pluralLabel}</h1>
+          <p className="page-sub">
             {entries.length} {entries.length === 1 ? 'entry' : 'entries'}{finished > 0 ? `, ${finished} ${statusLabelFor(hobby, 'completed').toLowerCase()}` : ''}
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {hobbyId === 'games' && <SteamSync accent={hobby.accent} onSynced={loadEntries} />}
-          <button
-            onClick={() => setShowModal(true)}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 16px',
-              background: `${hobby.accent}22`, border: `1px solid ${hobby.accent}88`, borderLeft: `3px solid ${hobby.accent}`,
-              color: hobby.accent, fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
-            }}
-          >
-            <Plus size={16} aria-hidden="true" />
-            Add {hobby.label}
+        <div className="page-actions">
+          {hobbyId === 'games' && <SteamSync onSynced={loadEntries} />}
+          <button type="button" className="btn btn-accent" onClick={() => setShowModal(true)}>
+            <Plus size={16} aria-hidden="true" /> Add {hobby.label}
           </button>
         </div>
       </div>
 
       {/* Status tabs, each with how many it holds */}
-      <div className="tab-row" role="tablist" aria-label="Filter by status" style={{ marginBottom: 10 }}>
-        {statusOptions.map((s) => {
-          const active = statusFilter === s
-          const color = s === 'all' ? hobby.accent : STATUS_COLORS[s]
-          const count = s === 'all' ? entries.length : entries.filter((e) => e.status === s).length
+      <div className="chips scroll" role="tablist" aria-label="Filter by status" style={{ marginBottom: 10 }}>
+        {statusOptions.map((st) => {
+          const count = st === 'all' ? entries.length : entries.filter((e) => e.status === st).length
           return (
-            <button
-              key={s}
-              role="tab"
-              aria-selected={active}
+            <button key={st} type="button" role="tab" className="chip" aria-selected={statusFilter === st}
+              style={st === 'all' ? undefined : accentVar(STATUS_COLORS[st])}
               onClick={() => {
-                setStatusFilter(s)
-                if (s === 'backlog') { setSortBy('rank'); setSortDir('asc') }
+                setStatusFilter(st)
+                if (st === 'backlog') { setSortBy('rank'); setSortDir('asc') }
                 else { setRankMode(false); if (sortBy === 'rank') handleSortChange('recent') }
-              }}
-              style={tab(active, color)}
-            >
-              {s === 'all' ? 'All' : statusLabelFor(hobby, s)}
-              <span style={tabCount}>{count}</span>
+              }}>
+              {st === 'all' ? 'All' : statusLabelFor(hobby, st)}
+              <span className="count">{count}</span>
             </button>
           )
         })}
@@ -365,20 +387,15 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
 
       {/* Book sub-types */}
       {hobbyId === 'books' && entries.length > 0 && (
-        <div className="tab-row" role="tablist" aria-label="Filter by type" style={{ marginBottom: 10 }}>
+        <div className="chips scroll" role="tablist" aria-label="Filter by type" style={{ marginBottom: 10 }}>
           {[{ id: 'all' as const, label: 'All types', count: entries.length },
-            ...BOOK_SUBTYPES.map((st) => ({
-              id: st.id, label: st.label,
-              count: entries.filter((e) => e.book_subtype === st.id).length,
-            })).filter((st) => st.count > 0),
+            ...BOOK_SUBTYPES.map((st) => ({ id: st.id, label: st.label, count: entries.filter((e) => e.book_subtype === st.id).length })).filter((st) => st.count > 0),
           ].map((st) => {
             const active = subtypeFilter === st.id
             return (
-              <button key={st.id} role="tab" aria-selected={active}
-                onClick={() => setSubtypeFilter(st.id === 'all' ? 'all' : active ? 'all' : st.id)}
-                style={tab(active, hobby.accent)}>
-                {st.label}
-                <span style={tabCount}>{st.count}</span>
+              <button key={st.id} type="button" role="tab" className="chip" aria-selected={active}
+                onClick={() => setSubtypeFilter(st.id === 'all' ? 'all' : active ? 'all' : st.id)}>
+                {st.label}<span className="count">{st.count}</span>
               </button>
             )
           })}
@@ -387,244 +404,118 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
 
       {/* Meal / course tabs */}
       {isRecipe && entries.length > 0 && (
-        <div className="tab-row" role="tablist" aria-label="Filter by meal or course" style={{ marginBottom: 10 }}>
+        <div className="chips scroll" role="tablist" aria-label="Filter by meal or course" style={{ marginBottom: 10 }}>
           {[{ id: 'all', label: 'All meals', count: entries.length },
-            ...MEAL_TAGS.map((t) => ({
-              id: t.id, label: t.label,
-              count: entries.filter((e) => mealTagsOf.get(e.id)?.includes(t.id)).length,
-            })).filter((t) => t.count > 0 || t.id === mealTag),
+            ...MEAL_TAGS.map((t) => ({ id: t.id, label: t.label, count: entries.filter((e) => mealTagsOf.get(e.id)?.includes(t.id)).length })).filter((t) => t.count > 0 || t.id === mealTag),
           ].map((t) => {
             const active = mealTag === t.id
             return (
-              <button key={t.id} role="tab" aria-selected={active}
-                onClick={() => setMealTag(active ? 'all' : t.id)}
-                style={tab(active, hobby.accent)}>
-                {t.label}
-                <span style={tabCount}>{t.count}</span>
+              <button key={t.id} type="button" role="tab" className="chip" aria-selected={active} onClick={() => setMealTag(active ? 'all' : t.id)}>
+                {t.label}<span className="count">{t.count}</span>
               </button>
             )
           })}
         </div>
       )}
 
-      {/* Toolbar: search, sort, view, bulk tools */}
-      <div style={{ display: 'flex', gap: 8, margin: '6px 0 22px', flexWrap: 'wrap', alignItems: 'center' }}>
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={`Search ${hobby.pluralLabel}…`}
-          aria-label={`Search ${hobby.pluralLabel}`}
-          autoComplete="off"
-          style={{ ...inp, flex: '1 1 200px', maxWidth: 340, width: 'auto', height: 38, padding: '0 14px' }}
-        />
-
-        <select
-          value={sortBy}
-          aria-label="Sort by"
-          onChange={(e) => handleSortChange(e.target.value as SortOption)}
-          style={{ ...tool, padding: '0 10px' }}
-        >
-          {sortOptions.map((o) => (
-            <option key={o.id} value={o.id}>Sort: {o.label}</option>
-          ))}
-        </select>
-        <button
-          onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
-          aria-label={sortDir === 'asc' ? 'Sorted ascending. Switch to descending' : 'Sorted descending. Switch to ascending'}
-          title={sortDir === 'asc' ? 'Ascending' : 'Descending'}
-          style={{ ...tool, width: 38, padding: 0 }}
-        >
-          {sortDir === 'asc' ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+      {/* Toolbar. On a laptop every control sits in one row; on a phone the
+          search stays and the rest moves into the Filters panel. */}
+      <div className="lib-tools">
+        <input type="search" className="input lib-search" value={search} onChange={(e) => setSearch(e.target.value)}
+          placeholder={`Search ${hobby.pluralLabel.toLowerCase()}`} aria-label={`Search ${hobby.pluralLabel}`} autoComplete="off" />
+        <div className="lib-tools-wide">
+          {sortControls}
+          {narrowControls}
+          {viewToggle}
+          <span style={{ flex: 1 }} />
+          {modeButtons}
+        </div>
+        <button type="button" className="btn lib-tools-narrow" onClick={() => setFiltersOpen(true)} aria-haspopup="dialog">
+          <SlidersHorizontal size={16} aria-hidden="true" /> Filters{activeFilters > 0 && <span className="count num">{activeFilters}</span>}
         </button>
-
-        {/* Narrow by length and genre. Each appears only when the library has
-            something for it to work on, and is outlined while it is in use. */}
-        {!rankMode && anyLength && (
-          <select value={lengthFilter} aria-label={isRecipe ? 'Filter by cook time' : 'Filter by length'}
-            onChange={(e) => setLengthFilter(e.target.value)}
-            style={{ ...tool, padding: '0 10px', ...(lengthFilter !== 'all' ? { borderColor: hobby.accent, color: 'var(--text-hi)' } : {}) }}>
-            <option value="all">{isRecipe ? 'Any cook time' : 'Any length'}</option>
-            {lengthBands.map((b) => (
-              <option key={b.id} value={b.id}>{b.label} ({lengthCounts.get(b.id) ?? 0})</option>
-            ))}
-          </select>
-        )}
-        {!rankMode && (genreOptions.length > 1 || activeGenre) && (
-          <select value={activeGenre ?? 'all'} aria-label="Filter by genre"
-            onChange={(e) => setGenreFilter(e.target.value)}
-            style={{ ...tool, padding: '0 10px', maxWidth: 190, ...(activeGenre ? { borderColor: hobby.accent, color: 'var(--text-hi)' } : {}) }}>
-            <option value="all">Any genre</option>
-            {genreOptions.map((g) => (
-              <option key={g.genre} value={g.genre}>{g.genre} ({g.count})</option>
-            ))}
-          </select>
-        )}
-
-        {!rankMode && (
-          <div role="group" aria-label="View" style={{ display: 'inline-flex' }}>
-            {([['grid', LayoutGrid, 'Covers'], ['list', List, 'List']] as const).map(([id, Icon, label]) => {
-              const active = view === id
-              return (
-                <button key={id} onClick={() => setView(id)} aria-pressed={active} aria-label={`${label} view`} title={`${label} view`}
-                  style={{ ...tool, width: 38, padding: 0, marginLeft: id === 'list' ? -1 : 0, background: active ? `${hobby.accent}22` : 'var(--bg-card)', borderColor: active ? hobby.accent : 'var(--border-dim)', color: active ? hobby.accent : 'var(--text-mid)', position: 'relative', zIndex: active ? 1 : 0 }}>
-                  <Icon size={16} aria-hidden="true" />
-                </button>
-              )
-            })}
-          </div>
-        )}
-
-        <span style={{ flex: 1 }} />
-
-        {statusFilter === 'backlog' && (
-          <button
-            onClick={() => setRankMode((v) => !v)}
-            aria-pressed={rankMode}
-            style={{ ...tool, fontWeight: 600, background: rankMode ? '#d97706' : '#d9770622', borderColor: '#d97706', color: rankMode ? 'var(--bg-base)' : '#f59e0b' }}
-          >
-            <ListOrdered size={16} aria-hidden="true" />
-            {rankMode ? 'Done Ranking' : isRecipe ? 'Rank To-Try List' : 'Rank Backlog'}
-          </button>
-        )}
-        {!rankMode && entries.length > 0 && (
-          <button
-            onClick={() => (selectMode ? exitSelect() : setSelectMode(true))}
-            aria-pressed={selectMode}
-            style={{ ...tool, fontWeight: 600, background: selectMode ? hobby.accent : 'var(--bg-card)', borderColor: selectMode ? hobby.accent : 'var(--border-dim)', color: selectMode ? 'var(--bg-base)' : 'var(--text-mid)' }}
-          >
-            <CheckSquare size={16} aria-hidden="true" />
-            {selectMode ? 'Done' : 'Select'}
-          </button>
-        )}
       </div>
 
-      {/* Rank mode — ordered backlog list with reorder controls */}
+      {filtersOpen && (
+        <Dialog title="Sort and filter" onClose={() => setFiltersOpen(false)} width={420}
+          footer={(
+            <>
+              {activeFilters > 0 && <button type="button" className="btn btn-ghost" onClick={() => { setLengthFilter('all'); setGenreFilter('all') }}>Clear Filters</button>}
+              <span className="spacer" />
+              <button type="button" className="btn btn-primary" onClick={() => setFiltersOpen(false)}>Show {display.length} {display.length === 1 ? 'Entry' : 'Entries'}</button>
+            </>
+          )}>
+          <div className="lib-sheet">
+            <div className="field"><span className="label">Sort</span><div style={{ display: 'flex', gap: 8 }}>{sortControls}</div></div>
+            {hasNarrow && <div className="field"><span className="label">Narrow down</span><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{narrowControls}</div></div>}
+            {viewToggle && <div className="field"><span className="label">Show as</span>{viewToggle}</div>}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} onClick={() => setFiltersOpen(false)}>{modeButtons}</div>
+          </div>
+        </Dialog>
+      )}
+
+      {/* Rank mode: the ordered backlog with reorder controls */}
       {rankMode && statusFilter === 'backlog' ? (
         ranked.length === 0 ? (
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)', letterSpacing: '0.08em', textAlign: 'center', padding: 32 }}>
-            Your backlog is empty, so there is nothing to rank yet.
-          </p>
+          <div className="empty"><h2 className="empty-title">Nothing to rank yet</h2><p>Your backlog is empty.</p></div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 720 }}>
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: 0 }}>
-              Drag rows, type a position number, or use the arrows
-            </p>
-            {ranked.map((e, i) => (
-              <div
-                key={e.id}
-                draggable
-                onDragStart={(ev) => {
-                  ev.dataTransfer.setData('text/plain', String(i))
-                  ev.dataTransfer.effectAllowed = 'move'
-                  setDragIndex(i)
-                }}
-                onDragOver={(ev) => {
-                  ev.preventDefault()
-                  ev.dataTransfer.dropEffect = 'move'
-                  if (dragOverIndex !== i) setDragOverIndex(i)
-                }}
-                onDrop={(ev) => { ev.preventDefault(); if (dragIndex != null) moveTo(dragIndex, i); setDragIndex(null); setDragOverIndex(null) }}
-                onDragEnd={() => { setDragIndex(null); setDragOverIndex(null) }}
-                style={(() => {
-                  const isOver = dragOverIndex === i && dragIndex !== i
-                  const edge = `1px solid ${isOver ? hobby.accent : 'var(--border-dim)'}`
-                  return {
-                    display: 'flex', alignItems: 'center', gap: 12,
-                    padding: '10px 14px',
-                    background: isOver ? `${hobby.accent}18` : 'var(--bg-card)',
-                    borderTop: edge,
-                    borderRight: edge,
-                    borderBottom: edge,
-                    borderLeft: `3px solid ${i === 0 ? '#d97706' : hobby.accent}`,
-                    opacity: dragIndex === i ? 0.4 : 1,
-                    contentVisibility: 'auto', containIntrinsicSize: 'auto 66px',
-                    cursor: 'grab',
-                    transition: 'background 0.12s ease, opacity 0.12s ease',
-                  } as React.CSSProperties
-                })()}
-              >
-                <GripVertical size={14} style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
-                <input
-                  type="number"
-                  min={1}
-                  max={ranked.length}
-                  value={draftPos?.id === e.id ? draftPos.val : i + 1}
-                  onFocus={() => setDraftPos({ id: e.id, val: String(i + 1) })}
-                  onChange={(ev) => setDraftPos({ id: e.id, val: ev.target.value })}
-                  onBlur={() => commitDraftPos(i)}
-                  onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur() }}
-                  onClick={(ev) => (ev.target as HTMLInputElement).select()}
-                  style={{
-                    width: 48, flexShrink: 0,
-                    background: 'var(--bg-base)',
-                    border: '1px solid var(--border-dim)',
-                    padding: '6px 0',
-                    textAlign: 'center',
-                    fontFamily: 'var(--font-body)', fontSize: 16, fontWeight: 900,
-                    color: i === 0 ? '#d97706' : 'var(--text-mid)',
-                    outline: 'none',
-                  }}
-                />
-                {e.cover_url && (
-                  <img src={e.cover_url} alt="" draggable={false} style={{ width: 32, height: 44, objectFit: 'cover', flexShrink: 0, border: `1px solid ${hobby.accent}33` }} loading="lazy" decoding="async" />
-                )}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-hi)', letterSpacing: '0.02em', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {e.title}
-                  </p>
-                  {i === 0 && (
-                    <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#d97706', letterSpacing: '0.08em' }}>Up Next</span>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                  {([['up', -1, ArrowUp, i === 0], ['down', 1, ArrowDown, i === ranked.length - 1]] as const).map(([key, dir, Icon, disabled]) => (
-                    <button key={key} onClick={() => moveTo(i, i + dir)} disabled={disabled}
-                      style={{
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        width: 30, height: 30,
-                        background: 'transparent',
-                        border: '1px solid var(--border-dim)',
-                        color: disabled ? 'var(--text-mute)' : hobby.accent,
-                        cursor: disabled ? 'default' : 'pointer',
-                        opacity: disabled ? 0.4 : 1,
-                        transition: 'var(--t-fast)',
-                      }}
-                      onMouseEnter={(ev) => { if (!disabled) ev.currentTarget.style.background = `${hobby.accent}22` }}
-                      onMouseLeave={(ev) => (ev.currentTarget.style.background = 'transparent')}
-                    >
-                      <Icon size={14} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
+          <div style={{ maxWidth: 760 }}>
+            <p className="hint" style={{ marginBottom: 10 }}>Drag rows, type a position number, or use the arrows.</p>
+            <ol className="rows">
+              {ranked.map((e, i) => {
+                const isOver = dragOverIndex === i && dragIndex !== i
+                return (
+                  <li key={e.id} className="row" draggable
+                    onDragStart={(ev) => { ev.dataTransfer.setData('text/plain', String(i)); ev.dataTransfer.effectAllowed = 'move'; setDragIndex(i) }}
+                    onDragOver={(ev) => { ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; if (dragOverIndex !== i) setDragOverIndex(i) }}
+                    onDrop={(ev) => { ev.preventDefault(); if (dragIndex != null) moveTo(dragIndex, i); setDragIndex(null); setDragOverIndex(null) }}
+                    onDragEnd={() => { setDragIndex(null); setDragOverIndex(null) }}
+                    style={{
+                      cursor: 'grab', opacity: dragIndex === i ? 0.4 : 1, contentVisibility: 'auto', containIntrinsicSize: 'auto 70px',
+                      ...(isOver ? { borderColor: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 10%, var(--bg-card))' } : {}),
+                    }}>
+                    <GripVertical size={16} aria-hidden="true" style={{ color: 'var(--text-dim)', flexShrink: 0 }} />
+                    <input type="number" className="input input-sm input-num num" min={1} max={ranked.length} aria-label={`Position of ${e.title}`}
+                      value={draftPos?.id === e.id ? draftPos.val : i + 1}
+                      onFocus={() => setDraftPos({ id: e.id, val: String(i + 1) })}
+                      onChange={(ev) => setDraftPos({ id: e.id, val: ev.target.value })}
+                      onBlur={() => commitDraftPos(i)}
+                      onKeyDown={(ev) => { if (ev.key === 'Enter') (ev.target as HTMLInputElement).blur() }}
+                      onClick={(ev) => (ev.target as HTMLInputElement).select()}
+                      style={{ width: 56, flexShrink: 0, fontWeight: 600 }} />
+                    {e.cover_url && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={e.cover_url} alt="" draggable={false} width={32} height={48} style={{ width: 32, height: 48, objectFit: 'cover', flexShrink: 0 }} loading="lazy" decoding="async" />
+                    )}
+                    <div className="row-main">
+                      <p className="row-title">{e.title}</p>
+                      {i === 0 && <p className="row-sub ink">Up next</p>}
+                    </div>
+                    <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                      {([['up', -1, ArrowUp, i === 0], ['down', 1, ArrowDown, i === ranked.length - 1]] as const).map(([key, dir, Icon, disabled]) => (
+                        <button key={key} type="button" className="btn btn-icon btn-sm" onClick={() => moveTo(i, i + dir)} disabled={disabled}
+                          aria-label={`Move ${e.title} ${key}`}>
+                          <Icon size={15} aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
           </div>
         )
-      ) : /* Grid */ filtered.length === 0 ? (
-        <div style={{ padding: '56px 24px', textAlign: 'center', border: '1px dashed var(--border-dim)', background: 'var(--bg-card)' }}>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 18, fontWeight: 600, color: 'var(--text-hi)', margin: '0 0 6px' }}>
-            {entries.length === 0 ? `Nothing in ${hobby.pluralLabel} yet` : 'No matches'}
-          </p>
-          <p style={{ fontFamily: 'var(--font-body)', fontSize: 15, color: 'var(--text-dim)', margin: 0 }}>
-            {entries.length === 0 ? 'Add your first one to get started.' : 'Try a different search or filter.'}
-          </p>
-          {entries.length > 0 && (lengthFilter !== 'all' || activeGenre || search) && (
-            <button
-              onClick={() => { setLengthFilter('all'); setGenreFilter('all'); setSearch('') }}
-              style={{ marginTop: 20, height: 40, padding: '0 18px', background: 'var(--bg-base)', border: '1px solid var(--border-dim)', color: 'var(--text-hi)', fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}
-            >
-              Clear Search and Filters
-            </button>
-          )}
-          {entries.length === 0 && (
-            <button
-              onClick={() => setShowModal(true)}
-              style={{ marginTop: 20, display: 'inline-flex', alignItems: 'center', gap: 8, height: 40, padding: '0 18px', background: `${hobby.accent}22`, border: `1px solid ${hobby.accent}`, color: hobby.accent, fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}
-            >
-              <Plus size={16} aria-hidden="true" /> Add {hobby.label}
-            </button>
-          )}
+      ) : filtered.length === 0 ? (
+        <div className="empty">
+          <h2 className="empty-title">{entries.length === 0 ? `Nothing in ${hobby.pluralLabel} yet` : 'No matches'}</h2>
+          <p>{entries.length === 0 ? `Add your first ${hobby.label.toLowerCase()} and it shows up here.` : 'Nothing here fits that search and those filters.'}</p>
+          <div className="empty-actions">
+            {entries.length > 0 && (lengthFilter !== 'all' || activeGenre || search) && (
+              <button type="button" className="btn" onClick={() => { setLengthFilter('all'); setGenreFilter('all'); setSearch('') }}>Clear Search and Filters</button>
+            )}
+            {entries.length === 0 && (
+              <button type="button" className="btn btn-accent" onClick={() => setShowModal(true)}><Plus size={16} aria-hidden="true" /> Add {hobby.label}</button>
+            )}
+          </div>
         </div>
       ) : (
         <>
@@ -632,27 +523,25 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
             const allIds = display.map((e) => e.id)
             const allSelected = allIds.length > 0 && allIds.every((id) => selectedIds.has(id))
             const sel = allIds.filter((id) => selectedIds.has(id))
-            const barBtn = (color: string): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 12px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.02em', background: sel.length ? `${color}18` : 'transparent', border: `1px solid ${sel.length ? color : 'var(--border-dim)'}`, color: sel.length ? color : 'var(--text-mute)', cursor: sel.length && !bulkBusy ? 'pointer' : 'not-allowed' })
+            const none = !sel.length || bulkBusy
             return (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '12px 14px', marginBottom: 14, background: 'var(--bg-card)', border: `1px solid ${hobby.accent}66`, borderLeft: `3px solid ${hobby.accent}`, position: 'sticky', top: 8, zIndex: 5 }}>
-                <button onClick={() => setSelectedIds(allSelected ? new Set() : new Set(allIds))}
-                  style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 12px', fontFamily: 'var(--font-body)', fontSize: 12, letterSpacing: '0.02em', background: 'transparent', border: `1px solid ${hobby.accent}66`, color: hobby.accent, cursor: 'pointer' }}>
-                  <CheckSquare size={13} /> {allSelected ? 'Clear All' : `Select All (${allIds.length})`}
+              <div className="select-bar" role="region" aria-label="Selection">
+                <button type="button" className="btn btn-sm" onClick={() => setSelectedIds(allSelected ? new Set() : new Set(allIds))}>
+                  <CheckSquare size={15} aria-hidden="true" /> {allSelected ? 'Clear All' : `Select All (${allIds.length})`}
                 </button>
-                <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-mid)' }}>{sel.length} selected</span>
+                <span className="muted small" role="status">{sel.length} selected</span>
                 <span style={{ flex: 1 }} />
-                {(['in_progress', 'completed', 'backlog', 'wishlist'] as const).filter((s) => statusesFor(hobby).includes(s)).map((s) => (
-                  <button key={s} disabled={!sel.length || bulkBusy} onClick={() => bulkStatus(sel, s)} style={barBtn(STATUS_COLORS[s])}>→ {statusLabelFor(hobby, s)}</button>
+                {(['in_progress', 'completed', 'backlog', 'wishlist'] as const).filter((st) => statusesFor(hobby).includes(st)).map((st) => (
+                  <button key={st} type="button" className="btn btn-sm" disabled={none} onClick={() => bulkStatus(sel, st)}>Move to {statusLabelFor(hobby, st)}</button>
                 ))}
                 {statusFilter === 'completed' && (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <input type="date" aria-label="Finish date for the selected entries" max={todayIso()} value={bulkDate} onChange={(e) => setBulkDate(e.target.value)}
-                      style={{ height: 32, padding: '0 8px', fontFamily: 'var(--font-body)', fontSize: 13, background: 'var(--bg-base)', border: '1px solid var(--border-dim)', color: 'var(--text-hi)' }} />
-                    <button disabled={!sel.length || !bulkDate || bulkBusy} onClick={() => bulkFinishDate(sel)} style={barBtn('#22c55e')}>Set Finish Date</button>
+                    <input type="date" className="input input-sm" aria-label="Finish date for the selected entries" max={todayIso()} value={bulkDate} onChange={(e) => setBulkDate(e.target.value)} style={{ width: 'auto' }} />
+                    <button type="button" className="btn btn-sm" disabled={none || !bulkDate} onClick={() => bulkFinishDate(sel)}>Set Finish Date</button>
                   </span>
                 )}
-                <button disabled={!sel.length || bulkBusy} onClick={() => bulkDelete(sel)} style={barBtn('#f15959')}><Trash2 size={12} /> Delete</button>
-                <button onClick={exitSelect} aria-label="Exit select mode" style={{ display: 'flex', padding: 7, background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-dim)', cursor: 'pointer' }}><X size={13} /></button>
+                <button type="button" className="btn btn-sm btn-danger" disabled={none} onClick={() => bulkDelete(sel)}><Trash2 size={14} aria-hidden="true" /> Delete</button>
+                <button type="button" className="btn btn-sm btn-icon btn-ghost" onClick={exitSelect} aria-label="Stop selecting"><X size={16} aria-hidden="true" /></button>
               </div>
             )
           })()}
@@ -663,7 +552,7 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
                   selectable={selectMode} selected={selectedIds.has(entry.id)} onToggleSelect={toggleSelect} />
               ))}
             </div>
-          ) : statusFilter === 'completed' && sortBy === 'recent' && !selectMode && !isRecipe ? (
+          ) : showShelf ? (
             // Finished things get the shelf: by year, newest first. It pages itself.
             <ShelfWall entries={display} />
           ) : (
@@ -674,15 +563,11 @@ export default function HobbyPage({ hobbyId }: { hobbyId: HobbyCategory }) {
               ))}
             </div>
           )}
-          {!(view === 'grid' && statusFilter === 'completed' && sortBy === 'recent' && !selectMode && !isRecipe) && (
-            <ListFooter sentinel={paged.sentinel} shown={paged.shown} total={display.length} done={paged.done} more={paged.more} />
-          )}
+          {!showShelf && <ListFooter sentinel={paged.sentinel} shown={paged.shown} total={display.length} done={paged.done} more={paged.more} />}
         </>
       )}
 
-      {showModal && (
-        <AddEntryModal hobbyId={hobbyId} onClose={() => setShowModal(false)} onAdded={loadEntries} />
-      )}
+      {showModal && <AddEntryModal hobbyId={hobbyId} onClose={() => setShowModal(false)} onAdded={loadEntries} />}
     </div>
   )
 }
