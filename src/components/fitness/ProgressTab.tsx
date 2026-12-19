@@ -10,7 +10,7 @@ import {
   type BodyweightPoint, type DatedSet, type ProgressTotals,
 } from '@/lib/fitness/db'
 import {
-  PR_KINDS, PR_LABELS, LOWER_IS_BETTER, weekStreak, heatmapDays, personalRecords,
+  PR_KINDS, PR_LABELS, LOWER_IS_BETTER, weekStreak, isoDay, heatmapDays, personalRecords,
   fmtPrValue, e1rm, pace, type PrKind, type PrValue,
 } from '@/lib/fitness/calc'
 import StatCard from '../StatCard'
@@ -41,6 +41,12 @@ export default function ProgressTab() {
 
   const dates = totals.dates
   const streak = useMemo(() => weekStreak(dates, target), [dates, target])
+  // Workouts since Monday, toward the target.
+  const thisWeek = useMemo(() => {
+    const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+    const monday = isoDay(d)
+    return new Set(dates.filter((x) => x >= monday)).size
+  }, [dates])
 
   function changeTarget(n: number) {
     setTarget(n)
@@ -68,7 +74,9 @@ export default function ProgressTab() {
           <p className="num" style={{ margin: 0, fontSize: 30, lineHeight: 1.1, color: 'var(--text-hi)' }}>
             {streak.current}<span style={{ fontSize: 16, color: 'var(--text-mid)' }}> {streak.current === 1 ? 'week' : 'weeks'}</span>
           </p>
-          <label className="hint" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+          <p className="hint" style={{ margin: '6px 0 4px' }}>This week: {thisWeek} of {target}</p>
+          <span className="bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (thisWeek / target) * 100)}%`, background: 'var(--success)' }} /></span>
+          <label className="hint" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
             Weeks with
             <select className="select select-tool" value={target} onChange={(e) => changeTarget(Number(e.target.value))} aria-label="Workouts a week to keep the streak" style={{ minHeight: 30, padding: '0 28px 0 8px' }}>
               {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n}</option>)}

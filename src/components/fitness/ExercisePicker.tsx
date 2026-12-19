@@ -19,10 +19,10 @@ export const TRACKING_LABELS: Record<TrackingType, string> = {
 }
 
 const TRACKING_HINTS: Record<TrackingType, string> = {
-  weight_reps: 'Barbell, dumbbell, machine work — logs lbs and reps.',
-  reps: 'Bodyweight work — logs reps, with optional added lbs.',
-  time: 'Holds and stretches — logs a duration, longer is better.',
-  time_distance: 'Running, rowing, cycling — logs a duration and how far you went.',
+  weight_reps: 'Barbell, dumbbell, machine work: logs lbs and reps.',
+  reps: 'Bodyweight work: logs reps, with optional added lbs.',
+  time: 'Holds and stretches: logs a duration, longer is better.',
+  time_distance: 'Running, rowing, cycling: logs a duration and how far you went.',
 }
 
 

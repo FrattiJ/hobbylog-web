@@ -138,7 +138,7 @@ export default function HistoryTab() {
                 onSaved={(hit) => {
                   setEditing(null)
                   success(hit.length > 0
-                    ? `Workout updated — goal reached: ${hit.join(', ')}`
+                    ? `Workout updated. Goal reached: ${hit.join(', ')}`
                     : 'Workout updated')
                   reload()
                 }}

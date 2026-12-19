@@ -21,9 +21,9 @@ const METRIC_LABELS: Record<GoalMetric, string> = {
   distance: 'Distance in one go (mi)',
   pace: 'Pace per mile (mm:ss)',
   workout_count: 'Total workouts logged',
-  manual: "Just something to do — I'll tick it off",
-  bodyweight_at_most: 'Bodyweight — get down to (lbs)',
-  bodyweight_at_least: 'Bodyweight — get up to (lbs)',
+  manual: "Just something to do, I'll tick it off",
+  bodyweight_at_most: 'Bodyweight: get down to (lbs)',
+  bodyweight_at_least: 'Bodyweight: get up to (lbs)',
 }
 
 function metricsFor(exercise: Exercise | null): GoalMetric[] {
@@ -69,7 +69,7 @@ export default function GoalsPanel({ exercises }: { exercises: Exercise[] }) {
       {loading ? <Label>Loading…</Label> : goals.length === 0 ? (
         <Empty
           title="No goals set"
-          hint="Set a number to chase — a 225 bench, a sub-8:00 mile, 100 workouts logged, a goal bodyweight — and it ticks over the moment a workout hits it. Or add a plain reminder like “work out today” and check it off yourself."
+          hint="Set a number to chase (a 225 bench, a sub-8:00 mile, 100 workouts logged, a goal bodyweight) and it ticks over the moment a workout hits it. Or add a plain reminder like “work out today” and check it off yourself."
         />
       ) : (
         goals.map(({ goal, current, met, baseline }) => {
