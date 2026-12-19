@@ -4,13 +4,12 @@ import { useEffect, useState } from 'react'
 import { X, Search, ListOrdered, Clock, Users } from 'lucide-react'
 
 const KEY = 'hobbylog-tips-dismissed'
-const ACCENT = '#a577f2'
 
 const TIPS = [
-  { icon: Search, title: 'Add anything', text: 'Add Entry or Quick Add — search a title and cover art + details fill in for you.' },
-  { icon: ListOrdered, title: 'Rank your backlog', text: 'On a hobby page, filter to Backlog and hit Rank to order what to tackle next.' },
-  { icon: Clock, title: 'Log sessions', text: 'Quick Log tracks time/progress and moves items to In Progress automatically.' },
-  { icon: Users, title: 'Add friends', text: 'Share your username on Friends to compare libraries and swap ratings.' },
+  { icon: Search, title: 'Add anything', text: 'Press Add and search a title. The cover and details fill in for you.' },
+  { icon: ListOrdered, title: 'Rank your backlog', text: 'On a hobby page, open Backlog and choose Rank Backlog to set what comes next.' },
+  { icon: Clock, title: 'Log sessions', text: 'Log records your time and progress, and moves things to In Progress for you.' },
+  { icon: Users, title: 'Add friends', text: 'Set a username in Settings so friends can find you and compare ratings.' },
 ]
 
 export default function GettingStarted() {
@@ -21,23 +20,24 @@ export default function GettingStarted() {
   function dismiss() { localStorage.setItem(KEY, '1'); setShow(false) }
 
   return (
-    <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${ACCENT}`, padding: '18px 20px', marginBottom: 24, position: 'relative' }}>
-      <button onClick={dismiss} title="Dismiss" style={{ position: 'absolute', top: 12, right: 12, color: 'var(--text-dim)', background: 'none', border: 'none', cursor: 'pointer', padding: 4 }} aria-label="Dismiss"><X size={15} /></button>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: ACCENT, letterSpacing: '0.08em', margin: '0 0 4px' }}>Welcome</p>
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 18, fontWeight: 800, color: 'var(--text-hi)', letterSpacing: '0.02em', margin: '0 0 16px' }}>GETTING STARTED</h2>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+    <section className="card" aria-labelledby="tips-title" style={{ marginBottom: 32 }}>
+      <div className="card-head">
+        <h2 id="tips-title" className="card-title">Getting started</h2>
+        <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={dismiss} aria-label="Dismiss getting started">
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16 }}>
         {TIPS.map((t) => (
-          <div key={t.title} style={{ display: 'flex', gap: 10 }}>
-            <div style={{ width: 30, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${ACCENT}18`, border: `1px solid ${ACCENT}44`, color: ACCENT }}>
-              <t.icon size={15} />
-            </div>
+          <div key={t.title} style={{ display: 'flex', gap: 12 }}>
+            <t.icon size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1, color: 'var(--brand)' }} />
             <div style={{ minWidth: 0 }}>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, fontWeight: 700, color: 'var(--text-hi)', letterSpacing: '0.02em', margin: '0 0 3px' }}>{t.title}</p>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.5, margin: 0 }}>{t.text}</p>
+              <p style={{ margin: '0 0 3px', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)' }}>{t.title}</p>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--text-dim)' }}>{t.text}</p>
             </div>
           </div>
         ))}
       </div>
-    </div>
+    </section>
   )
 }

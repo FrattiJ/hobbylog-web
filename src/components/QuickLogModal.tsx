@@ -1,17 +1,22 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { X } from 'lucide-react'
-import { getAllEntries, insertSession, updateEntry, normalizeBacklogPriorities } from '@/lib/db'
+import { getAllEntries, getEntryById, insertSession, updateEntry, normalizeBacklogPriorities } from '@/lib/db'
 import { HOBBY_MAP } from '@/lib/hobbies'
-import { CLIP } from './MechCard'
 import type { Entry } from '@/types/database'
-import { useEscape } from '@/lib/useEscape'
 import { todayIso } from '@/lib/format'
 import { logsByPosition, positionLabel, readBetween } from '@/lib/position'
+import Dialog from './ui/Dialog'
+import { accentVar } from './ui/accent'
+import { useToast } from './Toast'
 
-export default function QuickLogModal({ onClose, onLogged }: { onClose: () => void; onLogged?: () => void }) {
-  useEscape(onClose)
+export default function QuickLogModal({ entryId, onClose, onLogged }: {
+  /** Open straight onto this entry instead of the search. */
+  entryId?: string
+  onClose: () => void
+  onLogged?: () => void
+}) {
+  const { success: toastSuccess, error: toastError } = useToast()
   const [entries, setEntries] = useState<Entry[]>([])
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Entry | null>(null)
@@ -23,9 +28,11 @@ export default function QuickLogModal({ onClose, onLogged }: { onClose: () => vo
   const [from, setFrom] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(false)
 
-  useEffect(() => { getAllEntries().then((e) => setEntries(e.filter((x) => x.status !== 'completed' && x.status !== 'dropped'))) }, [])
+  useEffect(() => {
+    if (entryId) { getEntryById(entryId).then((e) => { if (e) setSelected(e) }); return }
+    getAllEntries().then((e) => setEntries(e.filter((x) => x.status !== 'completed' && x.status !== 'dropped')))
+  }, [entryId])
 
   const matches = query.trim().length >= 2
     ? entries.filter((e) => e.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8)
@@ -42,8 +49,8 @@ export default function QuickLogModal({ onClose, onLogged }: { onClose: () => vo
       if (!r.ok) { setError(r.error); return }
       prog = r.read; reached = r.reached
     }
+    if (!dur && prog == null) { setError('Add the time you spent or how far you got.'); return }
     setError(null)
-    if (!dur && prog == null) return
     setBusy(true)
     const date = todayIso()
     try {
@@ -67,73 +74,101 @@ export default function QuickLogModal({ onClose, onLogged }: { onClose: () => vo
       if (Object.keys(update).length) await updateEntry(selected.id, update)
       // Logging moves a backlog item to In Progress — close the rank gap it leaves.
       if (selected.status === 'backlog') await normalizeBacklogPriorities(selected.hobby_category)
-      setDone(true); onLogged?.()
-      setTimeout(onClose, 1000)
-    } catch { setBusy(false) }
+      toastSuccess(`Logged a session on ${selected.title}`)
+      onLogged?.()
+      onClose()
+    } catch {
+      toastError('Could not log that session. Try again.')
+      setBusy(false)
+    }
   }
 
-  const inp: React.CSSProperties = { width: '100%', background: 'var(--bg-base)', border: '1px solid var(--border-dim)', borderLeft: '2px solid #099bbe66', padding: '9px 12px', color: 'var(--text-hi)', fontSize: 14, fontFamily: 'var(--font-body)', outline: 'none' }
-  const label: React.CSSProperties = { fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: '0 0 6px' }
+  const hobby = selected ? HOBBY_MAP[selected.hobby_category] : null
+  const unit = hobby?.progressUnit ?? 'progress'
 
   return (
-    <div onClick={(e) => { if (e.currentTarget === e.target) onClose() }}
-      role="dialog" aria-modal="true" aria-label="Log a session"
-      style={{ overscrollBehavior: 'contain', position: 'fixed', inset: 0, zIndex: 70, background: 'var(--overlay)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '24px 16px', overflowY: 'auto' }}>
-      <div style={{ width: '100%', maxWidth: 460, padding: '1px', clipPath: CLIP, background: '#099bbe55' }}>
-        <div style={{ background: 'var(--bg-card)', clipPath: CLIP, padding: 22, position: 'relative' }}>
-          <div style={{ position: 'absolute', top: 0, left: 0, width: 14, height: 14, background: '#099bbe', clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-            <div>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)', letterSpacing: '0.08em', margin: 0 }}>Quick log</p>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: 18, color: 'var(--text-hi)', letterSpacing: '0.05em', margin: 0 }}>LOG SESSION</h2>
-            </div>
-            <button aria-label="Close" onClick={onClose} style={{ color: 'var(--text-dim)', background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}><X size={16} /></button>
-          </div>
-
-          {done ? (
-            <p style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: '#22c55e', letterSpacing: '0.05em', textAlign: 'center', padding: '20px 0' }}>Session Logged</p>
-          ) : !selected ? (
-            <>
-              <p style={label}>Find Entry</p>
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your library…" style={inp} autoFocus aria-label="Find Entry" />
-              <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <Dialog title="Log a session" onClose={onClose} width={460}
+      footer={selected ? (
+        <>
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" onClick={log} disabled={busy}>{busy ? 'Logging…' : 'Log Session'}</button>
+        </>
+      ) : undefined}>
+      {!selected ? (
+        entryId ? <p className="muted" style={{ margin: 0 }}>Loading…</p> : (
+          <div className="field">
+            <label className="label" htmlFor="log-find">Which entry?</label>
+            <input id="log-find" className="input" value={query} onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search what you have going" autoFocus autoComplete="off" />
+            {query.trim().length >= 2 && matches.length === 0 && (
+              <p className="hint">Nothing in progress, on your backlog or wishlist matches that.</p>
+            )}
+            {matches.length > 0 && (
+              <ul className="rows" style={{ marginTop: 6 }}>
                 {matches.map((e) => {
                   const h = HOBBY_MAP[e.hobby_category]
                   return (
-                    <button key={e.id} onClick={() => setSelected(e)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', textAlign: 'left', background: 'var(--bg-base)', border: '1px solid var(--border-dim)', borderLeft: `3px solid ${h?.accent ?? '#099bbe'}`, cursor: 'pointer' }}>
-                      <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-hi)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.title}</span>
-                      <span style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: 'var(--text-dim)' }}>{(h?.pluralLabel ?? e.hobby_category)}</span>
-                    </button>
+                    <li key={e.id}>
+                      <button type="button" className="row" onClick={() => setSelected(e)}
+                        style={{ width: '100%', textAlign: 'left', cursor: 'pointer', font: 'inherit', ...accentVar(h?.accent ?? '#a577f2') }}>
+                        <span className="row-main"><span className="row-title" style={{ display: 'block' }}>{e.title}</span></span>
+                        <span className="tag">{h?.label ?? e.hobby_category}</span>
+                      </button>
+                    </li>
                   )
                 })}
+              </ul>
+            )}
+          </div>
+        )
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, ...accentVar(hobby?.accent ?? '#a577f2') }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {selected.cover_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={selected.cover_url} alt="" width={36} height={54} style={{ width: 36, height: 54, objectFit: 'cover', flexShrink: 0 }} />
+            )}
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: 'var(--text-hi)' }}>{selected.title}</p>
+              <p className="ink small" style={{ margin: '2px 0 0' }}>{hobby?.label}</p>
+            </div>
+            {!entryId && <button type="button" className="link-btn" onClick={() => setSelected(null)}>Change</button>}
+          </div>
+
+          <div className="field-row">
+            <div className="field">
+              <label className="label" htmlFor="log-h">Hours</label>
+              <input id="log-h" className="input input-num" type="number" inputMode="numeric" min={0} value={hours} onChange={(e) => setHours(e.target.value)} placeholder="0" autoFocus />
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="log-m">Minutes</label>
+              <input id="log-m" className="input input-num" type="number" inputMode="numeric" min={0} value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="0" />
+            </div>
+            {logsByPosition(selected) ? (<>
+              <div className="field">
+                <label className="label" htmlFor="log-from">From {positionLabel(selected).toLowerCase()}</label>
+                <input id="log-from" className="input input-num" type="number" inputMode="numeric" min={0} value={from} onChange={(e) => setFrom(e.target.value)} placeholder={String(selected.progress_current || 0)} />
               </div>
-            </>
-          ) : (
-            <>
-              <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-hi)', margin: '0 0 4px' }}>{selected.title}</p>
-              <button onClick={() => setSelected(null)} style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#099bbe', background: 'none', border: 'none', cursor: 'pointer', padding: 0, marginBottom: 14 }}>← pick another</button>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                <div style={{ flex: 1 }}><p style={label}>hrs</p><input type="number" min={0} value={hours} onChange={(e) => setHours(e.target.value)} placeholder="0" style={inp} aria-label="hrs" /></div>
-                <div style={{ flex: 1 }}><p style={label}>min</p><input type="number" min={0} value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="0" style={inp} aria-label="min" /></div>
-                {logsByPosition(selected) ? (<>
-                  <div style={{ flex: 1 }}><p style={label}>from</p><input type="number" min={0} aria-label={`Starting ${positionLabel(selected).toLowerCase()}`} value={from} onChange={(e) => setFrom(e.target.value)} placeholder={String(selected.progress_current || 0)} style={inp} /></div>
-                  <div style={{ flex: 1 }}><p style={label}>got to</p><input type="number" min={0} aria-label={`${positionLabel(selected)} reached`} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder={positionLabel(selected)} style={inp} /></div>
-                </>) : (
-                  <div style={{ flex: 1 }}><p style={label}>+{HOBBY_MAP[selected.hobby_category]?.progressUnit ?? 'progress'}</p><input type="number" min={0} aria-label="Progress made" value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="0" style={inp} /></div>
-                )}
+              <div className="field">
+                <label className="label" htmlFor="log-to">Got to</label>
+                <input id="log-to" className="input input-num" type="number" inputMode="numeric" min={0} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder={positionLabel(selected)} />
               </div>
-              {error && <p role="alert" style={{ fontFamily: 'var(--font-body)', fontSize: 12, color: '#f87171', margin: '0 0 12px' }}>{error}</p>}
-              <p style={label}>Notes</p>
-              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="—" style={{ ...inp, marginBottom: 16 }} aria-label="Notes" />
-              <button onClick={log} disabled={busy}
-                style={{ width: '100%', padding: '11px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 700, letterSpacing: '0.05em', color: '#099bbe', background: '#099bbe22', border: '1px solid #099bbe', borderLeft: '3px solid #099bbe', cursor: busy ? 'wait' : 'pointer', opacity: busy ? 0.6 : 1 }}>
-                {busy ? '…' : 'Log Session'}
-              </button>
-            </>
-          )}
+            </>) : selected.hobby_category !== 'games' && (
+              <div className="field">
+                <label className="label" htmlFor="log-prog">Progress (+{unit})</label>
+                <input id="log-prog" className="input input-num" type="number" inputMode="decimal" min={0} value={progress} onChange={(e) => setProgress(e.target.value)} placeholder="0" />
+              </div>
+            )}
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="log-note">Note (optional)</label>
+            <input id="log-note" className="input" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Where you stopped, what happened" />
+            <p className="hint">Your latest note shows as where you left off.</p>
+          </div>
+          {error && <p role="alert" style={{ margin: 0, fontSize: 14, color: 'var(--danger)' }}>{error}</p>}
         </div>
-      </div>
-    </div>
+      )}
+    </Dialog>
   )
 }

@@ -28,10 +28,6 @@ export function useConfirm(): Ask {
   return useContext(ConfirmContext)
 }
 
-const CLIP = 'polygon(12px 0%, 100% 0%, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0% 100%, 0% 12px)'
-const RED = '#c62828'
-const VIOLET = '#6d3fd6'
-
 export default function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -66,39 +62,22 @@ export default function ConfirmProvider({ children }: { children: React.ReactNod
     return () => window.removeEventListener('keydown', onKey, true)
   }, [open, close])
 
-  const tone = open?.danger ? RED : VIOLET
-  const button: React.CSSProperties = {
-    minHeight: 42, padding: '0 18px', fontFamily: 'var(--font-body)', fontSize: 15, fontWeight: 600, cursor: 'pointer',
-  }
-
   return (
     <ConfirmContext.Provider value={ask}>
       {children}
       {open && (
-        <div
-          onClick={(e) => { if (e.currentTarget === e.target) close(false) }}
-          style={{ position: 'fixed', inset: 0, zIndex: 150, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, overscrollBehavior: 'contain' }}
-        >
-          <div
-            role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby={open.body ? 'confirm-body' : undefined}
-            style={{ width: '100%', maxWidth: 440, padding: 1, clipPath: CLIP, background: open.danger ? '#ef444488' : '#a577f288' }}
-          >
-            <div style={{ background: 'var(--bg-card)', clipPath: CLIP, padding: 24 }}>
-              <h2 id="confirm-title" style={{ fontFamily: 'var(--font-body)', fontSize: 19, fontWeight: 700, letterSpacing: 0, lineHeight: 1.3, color: 'var(--text-hi)', margin: 0 }}>
-                {open.title}
-              </h2>
-              {open.body && (
-                <p id="confirm-body" style={{ fontFamily: 'var(--font-body)', fontSize: 15, lineHeight: 1.55, color: 'var(--text-mid)', margin: '10px 0 0' }}>
-                  {open.body}
-                </p>
-              )}
-              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: 24 }}>
-                <button ref={cancelRef} type="button" onClick={() => close(false)}
-                  style={{ ...button, color: 'var(--text-hi)', background: 'transparent', border: '1px solid var(--border-dim)' }}>
+        <div className="overlay" style={{ zIndex: 150 }} onMouseDown={(e) => { if (e.currentTarget === e.target) close(false) }}>
+          <div className="dialog-shadow" style={{ '--dialog-w': '440px' } as React.CSSProperties}>
+            <div className="dialog chamfer" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby={open.body ? 'confirm-body' : undefined}>
+              <div className="dialog-body" style={{ padding: '22px 22px 6px' }}>
+                <h2 id="confirm-title" className="dialog-title">{open.title}</h2>
+                {open.body && <p id="confirm-body" style={{ margin: '10px 0 0', fontSize: 15, lineHeight: 1.55, color: 'var(--text-mid)' }}>{open.body}</p>}
+              </div>
+              <div className="dialog-foot" style={{ borderTop: 'none', padding: '18px 22px 22px' }}>
+                <button ref={cancelRef} type="button" className="btn" onClick={() => close(false)}>
                   {open.cancelLabel ?? 'Cancel'}
                 </button>
-                <button ref={confirmRef} type="button" onClick={() => close(true)}
-                  style={{ ...button, color: '#fff', background: tone, border: `1px solid ${tone}` }}>
+                <button ref={confirmRef} type="button" className={open.danger ? 'btn btn-danger-solid' : 'btn btn-primary'} onClick={() => close(true)}>
                   {open.confirmLabel ?? 'Confirm'}
                 </button>
               </div>

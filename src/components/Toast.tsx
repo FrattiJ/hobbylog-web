@@ -21,9 +21,9 @@ export function useToast(): ToastApi {
 }
 
 const KINDS: Record<ToastKind, { color: string; Icon: typeof Info }> = {
-  error: { color: '#f15959', Icon: AlertTriangle },
-  success: { color: '#22c55e', Icon: CheckCircle2 },
-  info: { color: '#099bbe', Icon: Info },
+  error: { color: 'var(--danger)', Icon: AlertTriangle },
+  success: { color: 'var(--success)', Icon: CheckCircle2 },
+  info: { color: 'var(--text-mid)', Icon: Info },
 }
 
 function ToastRow({ t, onClose }: { t: Toast; onClose: () => void }) {
@@ -34,19 +34,11 @@ function ToastRow({ t, onClose }: { t: Toast; onClose: () => void }) {
     return () => clearTimeout(timer.current)
   }, [onClose])
   return (
-    <div
-      role="status"
-      style={{
-        display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 240, maxWidth: 'min(92vw, 380px)',
-        padding: '11px 12px', background: 'var(--bg-card)', border: '1px solid var(--border-dim)',
-        borderLeft: `3px solid ${color}`, boxShadow: '0 6px 24px rgba(0,0,0,0.35)',
-        animation: 'mech-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) both',
-      }}
-    >
-      <Icon size={15} style={{ color, flexShrink: 0, marginTop: 1 }} />
-      <span style={{ flex: 1, fontFamily: 'var(--font-body)', fontSize: 12.5, color: 'var(--text-hi)', lineHeight: 1.45, wordBreak: 'break-word' }}>{t.message}</span>
-      <button onClick={onClose} aria-label="Dismiss" style={{ flexShrink: 0, background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 0, display: 'flex' }}>
-        <X size={14} />
+    <div role={t.kind === 'error' ? 'alert' : 'status'} className="toast">
+      <Icon size={16} aria-hidden="true" style={{ color, flexShrink: 0, marginTop: 2 }} />
+      <span>{t.message}</span>
+      <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Dismiss" style={{ marginTop: -6, marginRight: -6 }}>
+        <X size={14} aria-hidden="true" />
       </button>
     </div>
   )
@@ -75,12 +67,8 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
   return (
     <ToastContext.Provider value={api.current}>
       {children}
-      <div style={{ position: 'fixed', zIndex: 100, right: 16, bottom: 16, display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none' }}>
-        {toasts.map((t) => (
-          <div key={t.id} style={{ pointerEvents: 'auto' }}>
-            <ToastRow t={t} onClose={() => remove(t.id)} />
-          </div>
-        ))}
+      <div className="toasts">
+        {toasts.map((t) => <ToastRow key={t.id} t={t} onClose={() => remove(t.id)} />)}
       </div>
     </ToastContext.Provider>
   )

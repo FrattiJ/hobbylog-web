@@ -198,10 +198,6 @@ p { text-wrap: pretty; }
   animation: scan-line 1.6s ease-in-out infinite;
 }
 
-/* ── Page frame ─────────────────────────────────────────────────────────────── */
-.page { padding: 32px; }
-@media (max-width: 768px) { .page { padding: 20px 16px 32px; } }
-
 /* ── Cover grid and tiles ───────────────────────────────────────────────────── */
 /* Posters at a size where the art reads: five or six across on a laptop, three
    on a phone. */

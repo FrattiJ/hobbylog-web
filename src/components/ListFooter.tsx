@@ -17,13 +17,10 @@ export default function ListFooter({ sentinel, shown, total, done, more, noun = 
       <div ref={sentinel} aria-hidden="true" style={{ height: 1 }} />
       {!done && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, flexWrap: 'wrap', padding: '24px 0 4px' }}>
-          <span role="status" style={{ fontFamily: 'var(--font-body)', fontSize: 14, color: 'var(--text-dim)' }}>
+          <span role="status" className="muted" style={{ fontSize: 14 }}>
             Showing {shown.toLocaleString()} of {total.toLocaleString()} {noun}
           </span>
-          <button type="button" onClick={more}
-            style={{ minHeight: 38, padding: '0 14px', fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, color: 'var(--text-hi)', background: 'var(--bg-card)', border: '1px solid var(--border-dim)', cursor: 'pointer' }}>
-            Show More
-          </button>
+          <button type="button" className="btn btn-sm" onClick={more}>Show More</button>
         </div>
       )}
     </>

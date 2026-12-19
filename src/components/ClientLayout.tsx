@@ -1,17 +1,21 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
+import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
-import { Menu } from 'lucide-react'
+import { Home, Sparkles, Plus, Clock, Menu, Search } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, arrivedViaRecoveryLink } from '@/lib/supabaseClient'
-import { useIsMobile } from '@/lib/useIsMobile'
-import Sidebar from './Sidebar'
+import Sidebar, { isActive } from './Sidebar'
 import Landing from './Landing'
 import ResetPasswordScreen from './ResetPasswordScreen'
 import OnboardingSelector from './OnboardingSelector'
 import WhatsNew from './WhatsNew'
+import QuickAddPanel from './QuickAddPanel'
+import QuickLogModal from './QuickLogModal'
+import Logo from './Logo'
 import { HobbyContext } from './HobbyContext'
+import { QuickActionsContext } from './QuickActions'
 import { hasUnseenChangelog, markChangelogSeen } from '@/lib/changelog'
 import { HOBBIES } from '@/lib/hobbies'
 import { setReadingPace } from '@/lib/hours'
@@ -19,10 +23,15 @@ import { getProfile, setEnabledHobbies, completeOnboarding, PROFILE_CHANGED_EVEN
 import { getTheme, applyTheme, getDisplaySize, applyDisplaySize } from '@/lib/theme'
 import type { HobbyCategory } from '@/types/database'
 
+/** True when a key press is going into a field rather than to the page. */
+function typingInto(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+}
+
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
-  const isMobile = useIsMobile()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
@@ -34,6 +43,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [profileReady, setProfileReady] = useState(false)
   const [enabledIds, setEnabledIds] = useState<HobbyCategory[]>(HOBBIES.map((h) => h.id))
   const [showWhatsNew, setShowWhatsNew] = useState(false)
+  const [adding, setAdding] = useState(false)
+  // null: closed. '': open on the search for an entry. An id: open on that entry.
+  const [logFor, setLogFor] = useState<string | null>(null)
 
   useEffect(() => {
     applyTheme(getTheme())
@@ -68,6 +80,26 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => { setDrawerOpen(false) }, [pathname])
 
+  // The drawer closes on Escape like any other panel.
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drawerOpen])
+
+  // "/" from anywhere opens Search, the way most apps with a search box work.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || typingInto(e.target)) return
+      if (document.querySelector('[aria-modal="true"]')) return
+      e.preventDefault()
+      router.push('/search')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [router])
+
   const handleSetEnabledIds = useCallback(async (ids: HobbyCategory[]) => {
     await setEnabledHobbies(ids)
     setEnabledIds(ids)
@@ -81,11 +113,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     if (goToImport) router.push('/import')
   }, [loadProfile, router])
 
+  const quickActions = useMemo(() => ({
+    openAdd: () => { setDrawerOpen(false); setAdding(true) },
+    openLog: (entryId?: string) => { setDrawerOpen(false); setLogFor(entryId ?? '') },
+  }), [])
+
   const enabledHobbies = HOBBIES.filter((h) => enabledIds.includes(h.id))
 
   const loading = (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-base)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <span style={{ fontFamily: 'var(--font-body)', fontSize: 13, color: 'var(--text-dim)', letterSpacing: '0.08em' }}>Loading…</span>
+    <div className="app" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-busy="true">
+      <span className="muted" style={{ fontSize: 14 }}>Loading…</span>
     </div>
   )
 
@@ -95,45 +132,56 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   if (!profileReady) return loading
   if (profile && !profile.onboarded) return <OnboardingSelector onComplete={handleOnboardingComplete} />
 
+  const here = (href: string) => (isActive(pathname, href) ? 'page' as const : undefined)
+
   return (
     <HobbyContext.Provider value={{ enabledIds, enabledHobbies, setEnabledIds: handleSetEnabledIds }}>
-      <div style={{ minHeight: '100vh', background: 'var(--bg-base)', position: 'relative' }}>
-        <a href="#main" className="skip-link">Skip to content</a>
-        {/* Blueprint grid overlay */}
-        <div aria-hidden style={{
-          position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
-          backgroundImage: 'linear-gradient(var(--border-dim) 1px, transparent 1px), linear-gradient(90deg, var(--border-dim) 1px, transparent 1px)',
-          backgroundSize: '40px 40px', opacity: 0.25,
-        }} />
-        {/* Scanline overlay */}
-        <div aria-hidden style={{
-          position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none',
-          background: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px)',
-        }} />
+      <QuickActionsContext.Provider value={quickActions}>
+        <div className="app">
+          <a href="#main" className="skip-link">Skip to content</a>
 
-        {/* Mobile top bar */}
-        {isMobile && (
-          <header style={{ position: 'fixed', top: 0, left: 0, right: 0, height: 52, zIndex: 70, background: 'var(--bg-panel)', borderBottom: '1px solid var(--border-dim)', display: 'flex', alignItems: 'center', gap: 12, padding: '0 14px' }}>
-            <button onClick={() => setDrawerOpen(true)} aria-label="Open menu" aria-expanded={drawerOpen} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-mid)', cursor: 'pointer' }}>
-              <Menu size={18} />
-            </button>
-            <span translate="no" style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 900, color: 'var(--text-hi)', letterSpacing: '0.05em' }}>HOBBYLOG</span>
+          {/* Phone: the brand and Search along the top, the main places along
+              the bottom where a thumb reaches them. */}
+          <header className="topbar">
+            <Link href="/dashboard" className="sidebar-brand" style={{ padding: 0 }} aria-label="Hobbylog home">
+              <Logo size={26} />
+              <span className="wordmark" translate="no">HOBBYLOG</span>
+            </Link>
+            <Link href="/search" className="btn btn-ghost btn-icon" aria-label="Search your hobbies" aria-current={here('/search')}>
+              <Search size={20} aria-hidden="true" />
+            </Link>
           </header>
-        )}
 
-        {/* Drawer backdrop */}
-        {isMobile && drawerOpen && (
-          <div onClick={() => setDrawerOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 75, background: 'rgba(0,0,0,0.5)' }} />
-        )}
+          {drawerOpen && <div className="scrim" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
+          <Sidebar profile={profile} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
 
-        <Sidebar profile={profile} mobile={isMobile} open={!isMobile || drawerOpen} onNavigate={() => setDrawerOpen(false)} />
+          <main id="main" className="main">
+            {children}
+          </main>
 
-        <main id="main" style={{ marginLeft: isMobile ? 0 : 220, paddingTop: isMobile ? 52 : 0, minHeight: '100vh', position: 'relative', zIndex: 1 }}>
-          {children}
-        </main>
+          <nav className="bottombar" aria-label="Quick navigation">
+            <Link href="/dashboard" className="bb-item" aria-current={here('/dashboard')}>
+              <Home size={22} aria-hidden="true" /> Home
+            </Link>
+            <Link href="/suggestions" className="bb-item" aria-current={here('/suggestions')}>
+              <Sparkles size={22} aria-hidden="true" /> What Next
+            </Link>
+            <button type="button" className="bb-item" onClick={quickActions.openAdd} aria-label="Add entry">
+              <span className="bb-add" aria-hidden="true"><Plus size={20} /></span> Add
+            </button>
+            <button type="button" className="bb-item" onClick={() => quickActions.openLog()} aria-label="Log session">
+              <Clock size={22} aria-hidden="true" /> Log
+            </button>
+            <button type="button" className="bb-item" onClick={() => setDrawerOpen((v) => !v)} aria-expanded={drawerOpen} aria-controls="app-nav">
+              <Menu size={22} aria-hidden="true" /> Menu
+            </button>
+          </nav>
 
-        {showWhatsNew && <WhatsNew onClose={() => setShowWhatsNew(false)} />}
-      </div>
+          {adding && <QuickAddPanel onClose={() => setAdding(false)} />}
+          {logFor !== null && <QuickLogModal entryId={logFor || undefined} onClose={() => setLogFor(null)} />}
+          {showWhatsNew && <WhatsNew onClose={() => setShowWhatsNew(false)} />}
+        </div>
+      </QuickActionsContext.Provider>
     </HobbyContext.Provider>
   )
 }

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next'
 import { Orbitron, Share_Tech_Mono, Barlow } from 'next/font/google'
 import './globals.css'
+import './ui.css'
 import ClientLayout from '@/components/ClientLayout'
 import ToastProvider from '@/components/Toast'
 import ConfirmProvider from '@/components/ConfirmDialog'

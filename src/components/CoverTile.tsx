@@ -2,14 +2,12 @@
 
 import Link from 'next/link'
 import { Star, Check } from 'lucide-react'
+import { accentVar } from './ui/accent'
 import type { Entry } from '@/types/database'
 import { HOBBY_MAP, BOOK_SUBTYPE_MAP, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
 import { readRecipe, formatCookTime } from '@/lib/recipe'
 import { formatDayShort, formatDay } from '@/lib/format'
 import { ordinal, type Finish } from '@/lib/finishes'
-
-// The chamfered corner that marks a panel across the app, at cover size.
-const CLIP = 'polygon(10px 0%, 100% 0%, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0% 100%, 0% 10px)'
 
 // What sits under the title. One line, chosen by what is most useful to know
 // about an entry in that state.
@@ -45,7 +43,7 @@ function metaLine(entry: Entry, context: 'library' | 'shelf', showStatus: boolea
 // seeing at a glance laid over or under it. Used by the library grid and the
 // shelf. In select mode it is a toggle; otherwise it is a real link, so it can
 // be opened in a new tab like any other.
-export default function CoverTile({ entry, context = 'library', showStatus = true, showHobby = false, selectable = false, selected = false, onToggleSelect, finish, note }: {
+export default function CoverTile({ entry, context = 'library', showStatus = true, showHobby = false, selectable = false, selected = false, onToggleSelect, finish, note, action }: {
   entry: Entry
   context?: 'library' | 'shelf'
   /** Which finish this tile stands for, on the shelf. Defaults to the entry's latest. */
@@ -57,6 +55,8 @@ export default function CoverTile({ entry, context = 'library', showStatus = tru
   selectable?: boolean
   selected?: boolean
   onToggleSelect?: (id: string) => void
+  /** A button under the tile, outside its link (Home's Log). */
+  action?: React.ReactNode
 }) {
   const hobby = HOBBY_MAP[entry.hobby_category]
   const accent = hobby?.accent ?? '#a577f2'
@@ -68,60 +68,40 @@ export default function CoverTile({ entry, context = 'library', showStatus = tru
 
   const body = (
     <>
-      <div className="tile-frame" style={{ padding: 1, clipPath: CLIP, background: selected ? accent : `${accent}55` }}>
-        <div style={{ position: 'relative', aspectRatio: '2 / 3', clipPath: CLIP, background: 'var(--bg-card)', overflow: 'hidden' }}>
-          {entry.cover_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={entry.cover_url} alt="" loading="lazy" decoding="async" width={300} height={450}
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-          ) : (
-            // No artwork: say so with the title itself rather than a fake cover.
-            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'flex-end', padding: 12, background: `linear-gradient(160deg, ${accent}26, transparent 70%)` }}>
-              <span style={{ fontFamily: 'var(--font-display)', fontSize: 15, fontWeight: 700, lineHeight: 1.25, color: accent, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                {entry.title}
-              </span>
-            </div>
-          )}
+      <div className={`tile-frame chamfer${selected ? ' selected' : ''}`}>
+        {entry.cover_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={entry.cover_url} alt="" loading="lazy" decoding="async" width={300} height={450} />
+        ) : (
+          // No artwork: say so with the title itself rather than a fake cover.
+          <div className="tile-fallback"><span className="ink">{entry.title}</span></div>
+        )}
 
-          {entry.status === 'backlog' && entry.priority != null && context === 'library' && (
-            <span style={{ position: 'absolute', top: 8, left: 12, padding: '2px 7px', fontFamily: 'var(--font-mono)', fontSize: 13, color: '#fbbf24', background: 'rgba(8,10,14,0.82)', border: '1px solid #d9770688' }}>
-              #{entry.priority}
-            </span>
-          )}
-          {entry.rating != null && (
-            <span style={{ position: 'absolute', top: 8, right: 8, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 7px', fontFamily: 'var(--font-mono)', fontSize: 13, color: '#fbbf24', background: 'rgba(8,10,14,0.82)', border: '1px solid #d9770688' }}>
-              <Star size={11} aria-hidden="true" style={{ fill: '#fbbf24', color: '#fbbf24' }} />
-              <span><span className="sr-only">Rated </span>{entry.rating}</span>
-            </span>
-          )}
-          {selectable && (
-            <span aria-hidden="true" style={{ position: 'absolute', bottom: 10, right: 10, width: 24, height: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: selected ? accent : 'rgba(8,10,14,0.82)', border: `1px solid ${selected ? accent : 'var(--text-dim)'}`, color: '#fff' }}>
-              {selected && <Check size={15} />}
-            </span>
-          )}
-          {pct !== null && entry.status === 'in_progress' && (
-            <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 4, background: 'rgba(8,10,14,0.7)' }}>
-              <div style={{ height: '100%', width: `${pct}%`, background: accent }} />
-            </div>
-          )}
-        </div>
-      </div>
-
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 14, fontWeight: 600, lineHeight: 1.3, color: 'var(--text-hi)', margin: '8px 0 0', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-        {entry.title}
-      </p>
-      <p style={{ fontFamily: 'var(--font-body)', fontSize: 12.5, lineHeight: 1.4, color: 'var(--text-dim)', margin: '3px 0 0', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        {showHobby && <span style={{ color: accent }}>{hobby?.label}</span>}
-        {showStatus && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: statusColor }}>
-            <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: '50%', background: statusColor }} />
-            {statusLabelFor(hobby, entry.status)}
+        {entry.status === 'backlog' && entry.priority != null && context === 'library' && (
+          <span className="cover-badge" style={{ left: 12 }}>
+            <span className="sr-only">Rank </span>#{entry.priority}
           </span>
         )}
+        {entry.rating != null && (
+          <span className="cover-badge" style={{ right: 8 }}>
+            <Star size={11} aria-hidden="true" style={{ fill: '#fbbf24' }} />
+            <span><span className="sr-only">Rated </span>{entry.rating}</span>
+          </span>
+        )}
+        {selectable && <span className="tile-check" aria-hidden="true">{selected && <Check size={15} />}</span>}
+        {pct !== null && entry.status === 'in_progress' && (
+          <div className="cover-progress" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
+        )}
+      </div>
+
+      <p className="tile-title">{entry.title}</p>
+      <p className="tile-meta">
+        {showHobby && <span className="ink">{hobby?.label}</span>}
+        {showStatus && <span className="status" style={accentVar(statusColor)}>{statusLabelFor(hobby, entry.status)}</span>}
         {meta && <span>{meta}</span>}
       </p>
       {note && (
-        <p style={{ fontFamily: 'var(--font-body)', fontSize: 12.5, lineHeight: 1.4, color: 'var(--text-mid)', margin: '5px 0 0', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        <p className="tile-note">
           <span className="sr-only">Last note, {formatDay(note.date)}: </span>
           &ldquo;{note.text}&rdquo;
         </p>
@@ -132,14 +112,21 @@ export default function CoverTile({ entry, context = 'library', showStatus = tru
   if (selectable) {
     return (
       <button type="button" className="tile" aria-pressed={selected} onClick={() => onToggleSelect?.(entry.id)}
-        style={{ display: 'block', width: '100%', padding: 0, background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', color: 'inherit' }}>
+        style={{ display: 'block', width: '100%', padding: 0, background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', color: 'inherit', font: 'inherit', ...accentVar(accent) }}>
         {body}
       </button>
     )
   }
-  return (
-    <Link href={`/entry?id=${entry.id}`} className="tile" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
+  const link = (
+    <Link href={`/entry?id=${entry.id}`} className="tile" style={{ display: 'block', textDecoration: 'none', color: 'inherit', ...accentVar(accent) }}>
       {body}
     </Link>
+  )
+  if (!action) return link
+  return (
+    <div className="tile-wrap" style={accentVar(accent)}>
+      {link}
+      <div className="tile-action">{action}</div>
+    </div>
   )
 }
