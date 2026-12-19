@@ -102,6 +102,20 @@ export function prsBrokenBy(
   return broken
 }
 
+// Records a set ticked off in a session sets: it must beat the bests from
+// before today and every earlier working set today. Nothing counts as a record
+// before there is any history to beat.
+export function newRecords(trackingType: TrackingType, candidate: SetLike, standing: PrValue[], earlierToday: SetLike[]): PrKind[] {
+  if (standing.length === 0) return []
+  return prsBrokenBy(trackingType, candidate, standing).filter((kind) => {
+    const v = setValue(kind, candidate) as number
+    return earlierToday.every((s) => {
+      const before = s.is_warmup ? null : setValue(kind, s)
+      return before == null || better(kind, v, before)
+    })
+  })
+}
+
 // -- Setup notes -------------------------------------------------------------
 
 // The two rules that make a note carry forward across sessions you left blank.
@@ -198,6 +212,12 @@ export function weekStreak(dates: string[], target: number, today = new Date()):
   let current = 0
   while (hit(w)) { current++; w = step(w, -1) }
   return { current, longest }
+}
+
+/** Days trained since Monday. */
+export function workoutsThisWeek(dates: string[], today = new Date()): number {
+  const monday = weekOf(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12).getTime())
+  return new Set(dates.filter((d) => toDay(d) >= monday)).size
 }
 
 // Workouts per day for the last `weeks` weeks, oldest first, starting on a Sunday

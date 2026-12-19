@@ -10,7 +10,7 @@ import {
   type BodyweightPoint, type DatedSet, type ProgressTotals,
 } from '@/lib/fitness/db'
 import {
-  PR_KINDS, PR_LABELS, LOWER_IS_BETTER, weekStreak, isoDay, heatmapDays, personalRecords,
+  PR_KINDS, PR_LABELS, LOWER_IS_BETTER, weekStreak, workoutsThisWeek, heatmapDays, personalRecords,
   fmtPrValue, e1rm, pace, type PrKind, type PrValue,
 } from '@/lib/fitness/calc'
 import StatCard from '../StatCard'
@@ -45,12 +45,7 @@ export default function ProgressTab() {
 
   const dates = totals.dates
   const streak = useMemo(() => weekStreak(dates, target), [dates, target])
-  // Workouts since Monday, toward the target.
-  const thisWeek = useMemo(() => {
-    const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
-    const monday = isoDay(d)
-    return new Set(dates.filter((x) => x >= monday)).size
-  }, [dates])
+  const thisWeek = useMemo(() => workoutsThisWeek(dates), [dates])
 
   function changeTarget(n: number) {
     targetTouched.current = true

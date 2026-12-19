@@ -2,9 +2,9 @@
 
 import { Trash2, Plus, Trophy, Check } from 'lucide-react'
 import { accentVar, ink } from '@/components/ui/accent'
-import type { Exercise, TrackingType, WorkoutSet } from '@/types/fitness'
+import type { Exercise, TrackingType } from '@/types/fitness'
 import type { DatedSet } from '@/lib/fitness/db'
-import { parseDuration, fmtDuration, prsBrokenBy, personalRecords, PR_LABELS, type PrValue } from '@/lib/fitness/calc'
+import { parseDuration, fmtDuration, prsBrokenBy, newRecords, PR_LABELS, type PrValue } from '@/lib/fitness/calc'
 import { Input, Button, ACCENT } from './ui'
 
 // A set as it exists while you're typing: strings, so a half-entered "1:3" isn't
@@ -127,14 +127,9 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
     }
     update(s.key, filled)
     if (!draftHasData(filled)) return
-    // A record means beating the best before today and the best of this
-    // session so far; with no history yet there is nothing to beat.
     const type = exercise.tracking_type
-    const candidate = draftToSet(type, filled)
-    const sessionBest = personalRecords(exercise,
-      sets.filter((x) => x.done && x.key !== s.key && draftHasData(x)).map((x) => ({ ...draftToSet(type, x), id: x.key }) as WorkoutSet), () => null)
-    const sessionBroken = new Set(prsBrokenBy(type, candidate, sessionBest))
-    onDone?.(records.length === 0 ? [] : prsBrokenBy(type, candidate, records).filter((k) => sessionBroken.has(k)))
+    const earlier = sets.filter((x) => x.done && x.key !== s.key && draftHasData(x)).map((x) => draftToSet(type, x))
+    onDone?.(newRecords(type, draftToSet(type, filled), records, earlier))
   }
 
   return (
