@@ -166,30 +166,37 @@ const DAY_MS = 86_400_000
 
 export interface StreakInfo { current: number; longest: number }
 
-// Streaks count consecutive days that have a workout. A current streak stays
-// alive if the most recent workout was today or yesterday - sleeping between
-// sessions shouldn't read as breaking it.
-export function dayStreak(dates: string[], today = new Date()): StreakInfo {
-  const days = [...new Set(dates)].map(toDay).sort((a, b) => a - b)
-  if (days.length === 0) return { current: 0, longest: 0 }
+// The Monday that starts a day's week, as a time at local noon.
+function weekOf(day: number): number {
+  const d = new Date(day)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d.getTime()
+}
 
-  let longest = 1
-  let run = 1
-  for (let i = 1; i < days.length; i++) {
-    run = days[i] - days[i - 1] === DAY_MS ? run + 1 : 1
-    if (run > longest) longest = run
+// Streaks count weeks in a row in which you trained at least `target` times,
+// Monday to Sunday. Rest days never break one. The week you are in still
+// counts once you reach the target, and does not break the streak before then.
+export function weekStreak(dates: string[], target: number, today = new Date()): StreakInfo {
+  const perWeek = new Map<number, number>()
+  for (const d of new Set(dates)) {
+    const w = weekOf(toDay(d))
+    perWeek.set(w, (perWeek.get(w) ?? 0) + 1)
+  }
+  const hit = (w: number) => (perWeek.get(w) ?? 0) >= target
+  const step = (w: number, by: number) => { const d = new Date(w); d.setDate(d.getDate() + 7 * by); return d.getTime() }
+
+  const weeks = [...perWeek.keys()].filter(hit).sort((a, b) => a - b)
+  let longest = 0, run = 0, prev: number | null = null
+  for (const w of weeks) {
+    run = prev != null && step(prev, 1) === w ? run + 1 : 1
+    longest = Math.max(longest, run)
+    prev = w
   }
 
-  const todayMs = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12).getTime()
-  const gap = Math.round((todayMs - days[days.length - 1]) / DAY_MS)
+  const thisWeek = weekOf(new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12).getTime())
+  let w = hit(thisWeek) ? thisWeek : step(thisWeek, -1)
   let current = 0
-  if (gap <= 1) {
-    current = 1
-    for (let i = days.length - 1; i > 0; i--) {
-      if (days[i] - days[i - 1] === DAY_MS) current++
-      else break
-    }
-  }
+  while (hit(w)) { current++; w = step(w, -1) }
   return { current, longest }
 }
 

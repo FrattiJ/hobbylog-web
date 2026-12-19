@@ -6,11 +6,11 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { Trophy, Scale } from 'lucide-react'
 import type { Exercise } from '@/types/fitness'
 import {
-  exercisesWithHistory, getProgressTotals, getSetHistory, listBodyweight, listExercises,
+  exercisesWithHistory, getProgressTotals, getSetHistory, listBodyweight, listExercises, getWeeklyTarget, setWeeklyTarget,
   type BodyweightPoint, type DatedSet, type ProgressTotals,
 } from '@/lib/fitness/db'
 import {
-  PR_KINDS, PR_LABELS, LOWER_IS_BETTER, dayStreak, heatmapDays, personalRecords,
+  PR_KINDS, PR_LABELS, LOWER_IS_BETTER, weekStreak, heatmapDays, personalRecords,
   fmtPrValue, e1rm, pace, type PrKind, type PrValue,
 } from '@/lib/fitness/calc'
 import StatCard from '../StatCard'
@@ -29,16 +29,23 @@ export default function ProgressTab() {
   const [bodyweight, setBodyweight] = useState<BodyweightPoint[]>([])
   const [loading, setLoading] = useState(true)
   const [loggingWeight, setLoggingWeight] = useState(false)
+  const [target, setTarget] = useState(3)
 
   useEffect(() => {
     Promise.all([listExercises(), getProgressTotals(), exercisesWithHistory(), listBodyweight()])
       .then(([e, t, trainedIds, bw]) => { setExercises(e); setTotals(t); setTrained(trainedIds); setBodyweight(bw) })
       .catch(() => {})
       .finally(() => setLoading(false))
+    getWeeklyTarget().then(setTarget).catch(() => {})
   }, [])
 
   const dates = totals.dates
-  const streak = useMemo(() => dayStreak(dates), [dates])
+  const streak = useMemo(() => weekStreak(dates, target), [dates, target])
+
+  function changeTarget(n: number) {
+    setTarget(n)
+    setWeeklyTarget(n).catch(() => {})
+  }
 
   // Under an hour of logging, hours would just read "0" -- show the minutes
   // instead until there are enough of them to be worth rounding.
@@ -56,7 +63,19 @@ export default function ProgressTab() {
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
         <StatCard label="Workouts" value={dates.length} />
-        <StatCard label="Current Streak" value={streak.current} sub="Days" />
+        <div className="card" style={{ padding: '16px 18px' }}>
+          <p className="label" style={{ margin: '0 0 8px' }}>Weekly streak</p>
+          <p className="num" style={{ margin: 0, fontSize: 30, lineHeight: 1.1, color: 'var(--text-hi)' }}>
+            {streak.current}<span style={{ fontSize: 16, color: 'var(--text-mid)' }}> {streak.current === 1 ? 'week' : 'weeks'}</span>
+          </p>
+          <label className="hint" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
+            Weeks with
+            <select className="select select-tool" value={target} onChange={(e) => changeTarget(Number(e.target.value))} aria-label="Workouts a week to keep the streak" style={{ minHeight: 30, padding: '0 28px 0 8px' }}>
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            {target === 1 ? 'workout' : 'workouts'}
+          </label>
+        </div>
         {/* Longest streak and this-week were both restating what the heatmap
             directly below already shows. Volume and time trained are the two
             totals nothing else on the page adds up. */}

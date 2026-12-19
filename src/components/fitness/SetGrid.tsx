@@ -1,6 +1,6 @@
 'use client'
 
-import { Trash2, Plus, Trophy } from 'lucide-react'
+import { Trash2, Plus, Trophy, Check } from 'lucide-react'
 import { accentVar, ink } from '@/components/ui/accent'
 import type { Exercise, TrackingType } from '@/types/fitness'
 import type { DatedSet } from '@/lib/fitness/db'
@@ -16,6 +16,8 @@ export interface DraftSet {
   duration: string
   distance: string
   warmup: boolean
+  /** Ticked off: done, as in Strong or Hevy. Ticking starts the rest timer. */
+  done?: boolean
 }
 
 export function emptySet(): DraftSet {
@@ -80,7 +82,7 @@ const COLUMNS: Record<TrackingType, Column[]> = {
   ],
 }
 
-export default function SetGrid({ exercise, sets, lastSets, records, targets = null, onChange }: {
+export default function SetGrid({ exercise, sets, lastSets, records, targets = null, onChange, onDone }: {
   exercise: Exercise
   sets: DraftSet[]
   // Last session's sets, shown as ghost placeholders so you know what to beat.
@@ -89,6 +91,8 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
   // The routine's targets, used as placeholders when there's no session to ghost.
   targets?: SetTargets | null
   onChange: (sets: DraftSet[]) => void
+  /** A set was just ticked off, with any records it broke. */
+  onDone?: (broken: PrValue['kind'][]) => void
 }) {
   const cols = COLUMNS[exercise.tracking_type]
   // Number fields: wide enough for "1:23:45" and a thumb, no wider. On a
@@ -98,13 +102,27 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
   const update = (key: string, patch: Partial<DraftSet>) =>
     onChange(sets.map((s) => (s.key === key ? { ...s, ...patch } : s)))
 
+  // Ticking an empty row logs what it shows: last time's numbers, or the
+  // routine's target, so repeating a session is one tap a set.
+  function tick(s: DraftSet, i: number) {
+    if (s.done) { update(s.key, { done: false }); return }
+    const filled: DraftSet = { ...s, done: true }
+    for (const c of cols) {
+      if ((s[c.key] as string).trim()) continue
+      const shown = c.placeholder(lastSets[i], targets)
+      if (shown && shown !== '—' && shown !== 'mm:ss' && shown !== 'bw') (filled[c.key] as string) = shown
+    }
+    update(s.key, filled)
+    if (draftHasData(filled)) onDone?.(prsBrokenBy(exercise.tracking_type, draftToSet(exercise.tracking_type, filled), records))
+  }
+
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: grid, gap: 6, padding: '0 0 5px', fontSize: 13, fontWeight: 500,
         color: 'var(--text-dim)', borderBottom: '1px solid var(--border-dim)', marginBottom: 7 }}>
         <span style={{ textAlign: 'center' }}>#</span>
         {cols.map((c) => <span key={c.key}>{c.label}</span>)}
-        <span style={{ textAlign: 'center' }} title="Warm-up sets are excluded from records">Warm</span>
+        <span style={{ textAlign: 'center' }}>Done</span>
         <span />
       </div>
 
@@ -114,11 +132,12 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
           ? prsBrokenBy(exercise.tracking_type, draftToSet(exercise.tracking_type, s), records)
           : []
         return (
-          <div key={s.key} style={{ display: 'grid', gridTemplateColumns: grid, gap: 6, alignItems: 'center', marginBottom: 5 }}>
-            <span style={{ fontSize: 12, textAlign: 'center',
-              color: s.warmup ? 'var(--text-mute)' : 'var(--text-dim)' }}>
+          <div key={s.key} className={`set-row${s.done ? ' done' : ''}`} style={{ gridTemplateColumns: grid }}>
+            <button type="button" className="set-num" onClick={() => update(s.key, { warmup: !s.warmup })}
+              aria-pressed={s.warmup} aria-label={s.warmup ? `Set ${i + 1} is a warm-up. Make it a working set` : `Set ${i + 1}. Mark as a warm-up`}
+              title="Tap to mark a warm-up. Warm-ups never count as records">
               {s.warmup ? 'W' : i + 1}
-            </span>
+            </button>
 
             {cols.map((c) => (
               <Input
@@ -131,17 +150,9 @@ export default function SetGrid({ exercise, sets, lastSets, records, targets = n
               />
             ))}
 
-            <button
-              onClick={() => update(s.key, { warmup: !s.warmup })}
-              title="Warm-up set"
-              style={{
-                height: 32, background: s.warmup ? `${ACCENT}22` : 'transparent',
-                border: `1px solid ${s.warmup ? ACCENT : 'var(--border-dim)'}`,
-                color: s.warmup ? ink(ACCENT) : 'var(--text-mute)',
-                fontFamily: 'var(--font-body)', fontSize: 12, cursor: 'pointer',
-              }}
- aria-label="Warm-up set">
-              {s.warmup ? '✓' : ''}
+            <button type="button" className="set-check" onClick={() => tick(s, i)} aria-pressed={!!s.done}
+              aria-label={s.done ? `Set ${i + 1} done. Undo` : `Mark set ${i + 1} done`}>
+              <Check size={18} aria-hidden="true" />
             </button>
 
             <button

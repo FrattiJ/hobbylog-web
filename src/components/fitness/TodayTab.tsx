@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { accentVar, ink } from '@/components/ui/accent'
-import { Plus, X, Save, Trophy, RotateCcw, CalendarCheck, ArrowLeftRight, CheckCircle2 } from 'lucide-react'
+import { Plus, X, Save, Trophy, RotateCcw, ArrowLeftRight, CheckCircle2, Play } from 'lucide-react'
 import type { Exercise, LastNote, Routine } from '@/types/fitness'
 import { getHistories, getLastNotes, getRoutine, getRoutinesForDay, listExercises, listRoutines, saveWorkout, evaluateGoals } from '@/lib/fitness/db'
 import { personalRecords, isoDay, fmtPrValue, PR_LABELS, type PrValue } from '@/lib/fitness/calc'
@@ -10,10 +10,12 @@ import type { DatedSet, ExerciseHistory } from '@/lib/fitness/db'
 import { useToast } from '../Toast'
 import ExercisePicker, { TRACKING_LABELS } from './ExercisePicker'
 import SetGrid, { emptySet, draftHasData, draftToSet, type DraftSet, type SetTargets } from './SetGrid'
-import { Button, Input, TextArea, Label, Rule, Empty, DAY_NAMES, DAY_FULL, ACCENT } from './ui'
+import { Button, Input, TextArea, Label, Rule, Empty, DAY_FULL, ACCENT } from './ui'
 import WeighInCard from './WeighIn'
 import SwapExercise from './SwapExercise'
 import { SessionMusclesPanel, type SessionWork } from './MuscleMap'
+import RestTimer, { useRestTimer } from './RestTimer'
+import { fmtDuration } from '@/lib/fitness/calc'
 
 interface DraftExercise {
   exercise: Exercise
@@ -41,7 +43,7 @@ interface Recap {
   work: SessionWork[]
 }
 
-// A workout in progress survives a refresh or a tab close — losing half a
+// A workout in progress survives a refresh or a tab close: losing half a
 // session to a stray reload is the fastest way to make someone stop logging.
 const DRAFT_KEY = 'fitness-draft-v1'
 
@@ -51,6 +53,8 @@ interface StoredDraft {
   date: string
   duration: string
   notes: string
+  /** When the session began, for the clock in the session bar. */
+  startedAt?: number | null
   exercises: { exerciseId: string; sets: DraftSet[]; note?: string; targets?: SetTargets | null; swappedFromId?: string | null }[]
 }
 
@@ -72,6 +76,9 @@ export default function TodayTab() {
   const [recap, setRecap] = useState<Recap | null>(null)
   const [saving, setSaving] = useState(false)
   const [restored, setRestored] = useState(false)
+  const [startedAt, setStartedAt] = useState<number | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  const rest = useRestTimer()
   // Auto-load runs at most once per mount, so finishing a workout (which clears
   // the draft) doesn't immediately repopulate the form underneath you.
   const autoLoaded = useRef(false)
@@ -144,6 +151,7 @@ export default function TodayTab() {
     setDate(stored.date || isoDay(new Date()))
     setDuration(stored.duration ?? '')
     setNotes(stored.notes ?? '')
+    setStartedAt(stored.startedAt ?? null)
     hydrateAll(found.map((d) => ({
       exercise: byId.get(d.exerciseId)!,
       targets: d.targets ?? null,
@@ -158,14 +166,14 @@ export default function TodayTab() {
     if (!restored) return
     if (draft.length === 0) { localStorage.removeItem(DRAFT_KEY); return }
     const stored: StoredDraft = {
-      routineId, routineName, date, duration, notes,
+      routineId, routineName, date, duration, notes, startedAt,
       exercises: draft.map((d) => ({
         exerciseId: d.exercise.id, sets: d.sets, note: d.note, targets: d.targets,
         swappedFromId: d.swappedFrom?.id ?? null,
       })),
     }
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(stored)) } catch { /* quota — not worth failing over */ }
-  }, [draft, routineId, routineName, date, duration, notes, restored])
+  }, [draft, routineId, routineName, date, duration, notes, startedAt, restored])
 
   useEffect(() => {
     if (!restored || loading || autoLoaded.current) return
@@ -184,6 +192,7 @@ export default function TodayTab() {
     const r = await getRoutine(id)
     if (!r) return
     setRecap(null)
+    setStartedAt(Date.now())
     setRoutineId(r.id)
     setRoutineName(r.name)
     setDraft(await hydrateAll(r.exercises.map((re) => ({
@@ -195,6 +204,7 @@ export default function TodayTab() {
   async function addExercise(e: Exercise) {
     setPicking(false)
     setRecap(null)
+    if (draft.length === 0) setStartedAt(Date.now())
     if (draft.some((d) => d.exercise.id === e.id)) return
     setAllExercises((prev) => (prev.some((x) => x.id === e.id) ? prev : [...prev, e].sort((a, b) => a.name.localeCompare(b.name))))
     // Show the row immediately, then fill in history when it lands.
@@ -273,6 +283,8 @@ export default function TodayTab() {
     setDuration('')
     setNotes('')
     setDate(isoDay(new Date()))
+    setStartedAt(null)
+    rest.skip()
     localStorage.removeItem(DRAFT_KEY)
   }
 
@@ -286,6 +298,19 @@ export default function TodayTab() {
   const swapTarget = swapping ? draft.find((d) => d.exercise.id === swapping) ?? null : null
   const inSession = useMemo(() => new Set(draft.map((d) => d.exercise.id)), [draft])
 
+  // The session clock ticks once a second while a workout is open.
+  useEffect(() => {
+    if (!startedAt) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [startedAt])
+  const elapsed = startedAt ? Math.max(0, Math.round((now - startedAt) / 1000)) : 0
+
+  function setDone(name: string, broken: PrValue['kind'][]) {
+    rest.start()
+    if (broken.length > 0) success(`New record on ${name}: ${broken.map((k) => PR_LABELS[k]).join(', ')}`)
+  }
+
   async function save() {
     if (loggedSets.length === 0) { toastError('Log at least one set first'); return }
     setSaving(true)
@@ -294,7 +319,8 @@ export default function TodayTab() {
         routine_id: routineId,
         routine_name: routineName,
         date,
-        duration_minutes: duration.trim() ? Math.round(Number(duration)) || null : null,
+        // Left blank, the duration is the session clock.
+        duration_minutes: duration.trim() ? Math.round(Number(duration)) || null : startedAt ? Math.max(1, Math.round(elapsed / 60)) : null,
         notes: notes.trim() || null,
         sets: loggedSets.map(({ d, s }) => ({
           exercise_id: d.exercise.id,
@@ -317,8 +343,8 @@ export default function TodayTab() {
       const progress = await evaluateGoals().catch(() => [])
       const justHit = progress.filter((p) => p.met && !p.goal.achieved_at)
       success(justHit.length > 0
-        ? `Workout saved — goal reached: ${justHit.map((p) => p.goal.name).join(', ')}`
-        : `Workout saved — ${loggedSets.length} sets`)
+        ? `Workout saved. Goal reached: ${justHit.map((p) => p.goal.name).join(', ')}`
+        : `Workout saved: ${loggedSets.length} sets`)
       reset()
     } catch (e) {
       toastError(e instanceof Error ? e.message : 'Could not save workout')
@@ -333,42 +359,40 @@ export default function TodayTab() {
     return (
       <>
         {recap && <RecapCard recap={recap} onDismiss={() => setRecap(null)} />}
-        <WeighInCard />
-        <Rule>{recap ? 'Start another session' : 'Start a session'}</Rule>
-        {todays.length > 0 && (
-          <>
-            <Label style={{ marginBottom: 8 }}>
-              {todays.length > 1
-                ? `${DAY_FULL[todayDow]} — Pick One`
-                : `Scheduled For ${DAY_FULL[todayDow]}`}
-            </Label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
-              {todays.map((r) => (
-                <Button key={r.id} variant="solid" onClick={() => loadRoutine(r.id)}>
-                  <CalendarCheck size={12} /> {r.name}
-                </Button>
-              ))}
-            </div>
-          </>
+        {/* Today first: the routine for today with one big Start, the rest a tap below. */}
+        {todays.length > 0 ? (
+          <section className="card chamfer start-card" aria-labelledby="start-title">
+            <p className="label" style={{ margin: 0 }}>{todays.length > 1 ? `${DAY_FULL[todayDow]}: pick one` : `Today, ${DAY_FULL[todayDow]}`}</p>
+            {todays.map((r) => (
+              <div key={r.id} className="start-row">
+                <h2 id="start-title" className="start-name">{r.name}</h2>
+                <button type="button" className="btn btn-primary btn-lg" onClick={() => loadRoutine(r.id)}>
+                  <Play size={16} aria-hidden="true" /> Start Workout
+                </button>
+              </div>
+            ))}
+          </section>
+        ) : (
+          <Rule>{recap ? 'Start another session' : `Nothing scheduled for ${DAY_FULL[todayDow]}`}</Rule>
         )}
 
         {others.length > 0 && (
-          <>
-            <Label style={{ marginBottom: 8 }}>
-              {todays.length > 0 ? 'Other routines' : `Nothing scheduled for ${DAY_FULL[todayDow]}`}
-            </Label>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+          <section aria-labelledby="other-title" style={{ marginTop: 20 }}>
+            <h2 id="other-title" className="section-title" style={{ marginBottom: 10 }}>{todays.length ? 'Other routines' : 'Your routines'}</h2>
+            <ul className="rows">
               {others.map((r) => (
-                <Button key={r.id} variant="ghost" onClick={() => loadRoutine(r.id)}>
-                  {r.name}
-                  {r.day_of_week != null && (
-                    <span style={{ opacity: 0.5, marginLeft: 2 }}>· {DAY_NAMES[r.day_of_week]}</span>
-                  )}
-                </Button>
+                <li key={r.id} className="row">
+                  <span className="row-main">
+                    <span className="row-title" style={{ display: 'block' }}>{r.name}</span>
+                    {r.day_of_week != null && <span className="row-sub">{DAY_FULL[r.day_of_week]}s</span>}
+                  </span>
+                  <button type="button" className="btn btn-sm" onClick={() => loadRoutine(r.id)}><Play size={14} aria-hidden="true" /> Start</button>
+                </li>
               ))}
-            </div>
-          </>
+            </ul>
+          </section>
         )}
+        <div style={{ height: 16 }} />
         <Empty
           title={routines.length ? 'Or go freestyle' : 'No routines yet'}
           hint={routines.length
@@ -376,6 +400,7 @@ export default function TodayTab() {
             : 'Build a routine on the Routines tab, or just start adding exercises here and log as you go.'}
           action={<Button variant="ghost" onClick={() => setPicking(true)}><Plus size={13} /> Add an Exercise</Button>}
         />
+        <div style={{ marginTop: 20 }}><WeighInCard /></div>
         {picking && <ExercisePicker mine={allExercises} onPick={addExercise} onClose={() => setPicking(false)} />}
       </>
     )
@@ -383,17 +408,16 @@ export default function TodayTab() {
 
   return (
     <>
-      <WeighInCard />
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 4 }}>
-        <div>
-          <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-hi)' }}>
-            {(routineName ?? 'Freestyle')}
-          </div>
-          <Label style={{ marginTop: 3 }}>{loggedSets.length} {loggedSets.length === 1 ? 'set' : 'sets'} logged</Label>
+      {/* The session bar stays on screen: what you are doing, for how long, and the way out. */}
+      <div className="session-bar">
+        <div style={{ minWidth: 0 }}>
+          <div className="session-name">{routineName ?? 'Freestyle'}</div>
+          <div className="session-meta"><span className="num">{fmtDuration(elapsed)}</span> · {loggedSets.length} {loggedSets.length === 1 ? 'set' : 'sets'}</div>
         </div>
-        <Button variant="quiet" onClick={reset} title="Discard this session">
-          <RotateCcw size={12} /> Discard
-        </Button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={reset} title="Discard this session"><RotateCcw size={14} aria-hidden="true" /> Discard</button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={saving || loggedSets.length === 0}>
+          <CheckCircle2 size={15} aria-hidden="true" /> {saving ? 'Saving…' : 'Finish'}
+        </button>
       </div>
 
       {/* Two exercises side by side where the screen allows; the set grid inside
@@ -459,6 +483,7 @@ export default function TodayTab() {
             records={d.records}
             targets={d.targets}
             onChange={(sets) => setDraft(draft.map((x, j) => (j === i ? { ...x, sets } : x)))}
+            onDone={(broken) => setDone(d.exercise.name, broken)}
           />
 
           <div style={{ marginTop: 10, borderTop: '1px solid var(--border-dim)', paddingTop: 9 }}>
@@ -494,7 +519,7 @@ export default function TodayTab() {
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
         <div>
-          <Label style={{ marginBottom: 5 }}>Duration (min)</Label>
+          <Label style={{ marginBottom: 5 }}>Duration (min, blank uses the clock)</Label>
           <Input value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="60" inputMode="numeric" />
         </div>
       </div>
@@ -510,6 +535,7 @@ export default function TodayTab() {
         <Save size={14} /> {saving ? 'Saving…' : `Finish Workout (${loggedSets.length} ${loggedSets.length === 1 ? 'set' : 'sets'})`}
       </Button>
 
+      <RestTimer timer={rest} />
       {picking && <ExercisePicker mine={allExercises} onPick={addExercise} onClose={() => setPicking(false)} />}
       {swapTarget && (
         <SwapExercise

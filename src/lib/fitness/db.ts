@@ -750,3 +750,19 @@ export async function evaluateGoals(): Promise<GoalProgress[]> {
   }
   return out
 }
+
+// ── Weekly target ─────────────────────────────────────────────────────────────
+
+/** Workouts a week that count toward the streak (migration 0021). */
+export async function getWeeklyTarget(): Promise<number> {
+  const userId = await currentUserId()
+  const { data } = await supabase.from('web_profile').select('workouts_per_week').eq('user_id', userId).maybeSingle()
+  const n = Number(data?.workouts_per_week)
+  return n >= 1 && n <= 7 ? n : 3
+}
+
+export async function setWeeklyTarget(n: number): Promise<void> {
+  const userId = await currentUserId()
+  const { error } = await supabase.from('web_profile').update({ workouts_per_week: n }).eq('user_id', userId)
+  if (error) throw error
+}
