@@ -97,7 +97,6 @@ export default function SuggestionsPage() {
     }
   }, [load])
 
-  // Discover results asked with the old taste are dropped once corrections arrive.
   useEffect(() => { getTasteOverrides().then((c) => { setCorrections(c); fetchSeq.current++; setFinding(false); setCandidates(null) }).catch(() => {}) }, [])
   function correct(next: TasteCorrections) {
     setCorrections(next)

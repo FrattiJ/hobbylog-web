@@ -319,9 +319,7 @@ function buildGenreAffinity(evidence: Evidence[]): GenreAffinity[] {
       acc.set(tag, a)
     }
   }
-  // A taste is how much you enjoy a genre and how much of it you choose. Rating
-  // alone is relative to your own average, so a genre half your library shares
-  // scored near zero; volume of things you liked puts it back on top.
+  // A taste is how much you enjoy a genre and how much of it you choose.
   const maxLiked = Math.max(0, ...[...acc.values()].map((a) => a.liked))
   const scoreOf = (a: Acc) => {
     // Smoothing is what stops one lucky 10/10 from crowning a whole genre.
