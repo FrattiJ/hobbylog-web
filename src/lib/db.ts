@@ -824,3 +824,21 @@ export async function deleteTimeWindow(id: string): Promise<void> {
   if (error) throw error
   notifyWindowsChanged()
 }
+
+// ── Taste corrections (migration 0022) ───────────────────────────────────────
+
+export interface TasteOverrides { avoid: string[]; neutral: string[] }
+
+export async function getTasteOverrides(): Promise<TasteOverrides> {
+  const userId = await currentUserId()
+  const { data } = await supabase.from('web_profile').select('taste_overrides').eq('user_id', userId).maybeSingle()
+  const raw = (data?.taste_overrides ?? {}) as Partial<TasteOverrides>
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+  return { avoid: list(raw.avoid), neutral: list(raw.neutral) }
+}
+
+export async function setTasteOverrides(o: TasteOverrides): Promise<void> {
+  const userId = await currentUserId()
+  const { error } = await supabase.from('web_profile').upsert({ user_id: userId, taste_overrides: o }, { onConflict: 'user_id' })
+  if (error) throw error
+}

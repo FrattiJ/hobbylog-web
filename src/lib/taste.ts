@@ -510,7 +510,17 @@ function buildLengthSensitivity(entries: Entry[]): number {
 
 // ── Entry point ──────────────────────────────────────────────────────────────
 
-export function buildTasteProfile(entries: Entry[], activity: SessionActivity): TasteProfile {
+/** Genres you corrected on Your Taste: never suggested, or taken out of the model. */
+export interface TasteCorrections { avoid: string[]; neutral: string[] }
+
+function corrected(genres: GenreAffinity[], c: TasteCorrections | undefined): GenreAffinity[] {
+  if (!c || (c.avoid.length === 0 && c.neutral.length === 0)) return genres
+  return genres
+    .map((g) => (c.avoid.includes(g.tag) ? { ...g, score: -0.6 } : c.neutral.includes(g.tag) ? { ...g, score: 0 } : g))
+    .sort((a, b) => b.score - a.score)
+}
+
+export function buildTasteProfile(entries: Entry[], activity: SessionActivity, corrections?: TasteCorrections): TasteProfile {
   // Fitness lives outside web_entries and has no "finish" notion, so it can't
   // contribute to or receive suggestions.
   const relevant = entries.filter((e) => e.hobby_category !== 'fitness')
@@ -519,7 +529,10 @@ export function buildTasteProfile(entries: Entry[], activity: SessionActivity): 
 
   const categories = [...new Set(relevant.map((e) => e.hobby_category))]
   const byCategory: TasteProfile['byCategory'] = {}
-  for (const c of categories) byCategory[c] = buildCategoryTaste(c, evidence)
+  for (const c of categories) {
+    const t = buildCategoryTaste(c, evidence)
+    byCategory[c] = { ...t, genres: corrected(t.genres, corrections) }
+  }
 
   const backlog = relevant.filter((e) => e.status === 'backlog')
   const backlogHours = Math.round(backlog.reduce((a, e) => a + entryHours(e), 0) * 10) / 10
@@ -528,7 +541,7 @@ export function buildTasteProfile(entries: Entry[], activity: SessionActivity): 
 
   return {
     byCategory,
-    crossGenres: buildGenreAffinity(evidence),
+    crossGenres: corrected(buildGenreAffinity(evidence), corrections),
     stalled: buildStalled(relevant, activity, byCategory),
     pace,
     backlogHours,

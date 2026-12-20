@@ -3,20 +3,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Sparkles, Compass, CheckCheck, RefreshCw, Loader2, CalendarClock, AlertTriangle, Target } from 'lucide-react'
+import { Sparkles, Compass, Loader2, CalendarClock, AlertTriangle, Target, Heart } from 'lucide-react'
 import {
   getAllEntries, getSessionActivity, getTimeWindows, insertEntry, updateEntry,
-  normalizeBacklogPriorities, ENTRIES_CHANGED_EVENT, WINDOWS_CHANGED_EVENT, type SessionActivity,
+  normalizeBacklogPriorities, getTasteOverrides, setTasteOverrides, ENTRIES_CHANGED_EVENT, WINDOWS_CHANGED_EVENT, type SessionActivity,
 } from '@/lib/db'
 import { backfillTaste, needsTasteEnrichment } from '@/lib/entries'
-import { buildTasteProfile, entryHours, tagsOf, type TasteProfile, type TouchSource } from '@/lib/taste'
+import { buildTasteProfile, entryHours, type TasteProfile } from '@/lib/taste'
 import {
   buildBrief, discoverySlots, excludeOwned, fetchCandidates, pickNextUp, scoreCandidates,
   type Candidate, type DiscoveryPick, type NextUpPick,
 } from '@/lib/recommend'
 import {
-  bestWindowFor, fitsIn, fmtHours, hobbyHours, upcomingOccurrences, weeklyHobbyHours,
-  weeksToClear, windowTitle, DAY_SHORT, type FitPick, type TimeWindow, type WindowOccurrence,
+  bestWindowFor, fitsIn, fmtHours, upcomingOccurrences, weeklyHobbyHours,
+  windowTitle, DAY_SHORT, type FitPick, type TimeWindow, type WindowOccurrence,
 } from '@/lib/windows'
 import { HOBBY_MAP, STATUS_COLORS, STATUS_LABELS, HOBBIES } from '@/lib/hobbies'
 import type { Entry, HobbyCategory } from '@/types/database'
@@ -27,15 +27,17 @@ import { Panel, Tag, Btn, Reasons, ScoreBar, Empty, Cover, Suggestion } from './
 import { readParamOneOf, useUrlParams } from '@/lib/urlState'
 import { todayIso } from '@/lib/format'
 import PlanPanel from './PlanPanel'
+import TastePanel from './TastePanel'
+import type { TasteCorrections } from '@/lib/taste'
 
-type Mode = 'next' | 'time' | 'plan' | 'triage' | 'discover'
+type Mode = 'next' | 'time' | 'plan' | 'discover' | 'taste'
 
 const MODES: Array<{ id: Mode; label: string; icon: typeof Sparkles; accent: string }> = [
   { id: 'next',     label: 'Next Up',       icon: Sparkles,      accent: '#a577f2' },
   { id: 'time',     label: 'Time I Have',   icon: CalendarClock, accent: '#d97706' },
   { id: 'plan',     label: 'Plan',          icon: Target,        accent: '#5f8df1' },
-  { id: 'triage',   label: 'Finish or Drop', icon: CheckCheck,   accent: '#099bbe' },
   { id: 'discover', label: 'Discover',      icon: Compass,       accent: '#22c55e' },
+  { id: 'taste',    label: 'Your Taste',    icon: Heart,         accent: '#ed539f' },
 ]
 
 const hrs = (h: number) => (h >= 10 ? `${Math.round(h)}h` : `${Math.round(h * 10) / 10}h`)
@@ -47,18 +49,6 @@ function listCats(cats: HobbyCategory[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-
-// Say where an idle date came from. An entry's own updated_at moves for reasons
-// that aren't you playing it, so it gets called out as approximate instead of
-// being presented with the same confidence as a real last-played timestamp.
-function touchLine(source: TouchSource, iso: string): string {
-  if (source === 'steam') return `Steam last saw you play it on ${fmtDate(iso)}`
-  if (source === 'session') return `Last session you logged: ${fmtDate(iso)}`
-  return `Approximate — last change to this entry was ${fmtDate(iso)}. Sync Steam or log a session for an exact date.`
-}
-
 export default function SuggestionsPage() {
   const router = useRouter()
   const { enabledHobbies } = useHobbies()
@@ -68,6 +58,7 @@ export default function SuggestionsPage() {
   const [activity, setActivity] = useState<SessionActivity>({ byEntry: new Map(), log: [] })
   const [windows, setWindows] = useState<TimeWindow[]>([])
   const [loading, setLoading] = useState(true)
+  const [corrections, setCorrections] = useState<TasteCorrections>({ avoid: [], neutral: [] })
   // Which list, and which hobby it is narrowed to, are part of the URL.
   const [mode, setMode] = useState<Mode>(() => readParamOneOf('tab', MODES.map((m) => m.id)) ?? 'next')
   const [category, setCategory] = useState<HobbyCategory | 'all'>(() => readParamOneOf('hobby', HOBBIES.map((h) => h.id)) ?? 'all')
@@ -106,7 +97,14 @@ export default function SuggestionsPage() {
     }
   }, [load])
 
-  const profile: TasteProfile = useMemo(() => buildTasteProfile(entries, activity), [entries, activity])
+  useEffect(() => { getTasteOverrides().then(setCorrections).catch(() => {}) }, [])
+  function correct(next: TasteCorrections) {
+    setCorrections(next)
+    setCandidates(null)
+    setTasteOverrides(next).catch(() => toast.error('Could not save that correction. Try again.'))
+  }
+
+  const profile: TasteProfile = useMemo(() => buildTasteProfile(entries, activity, corrections), [entries, activity, corrections])
 
   const entryHobbies = enabledHobbies.filter((h) => !h.customSection)
   const inScope = useCallback(
@@ -117,10 +115,6 @@ export default function SuggestionsPage() {
   const nextUp = useMemo(
     () => pickNextUp(entries.filter((e) => inScope(e.hobby_category)), profile, 8),
     [entries, profile, inScope]
-  )
-  const stalled = useMemo(
-    () => profile.stalled.filter((s) => inScope(s.entry.hobby_category)),
-    [profile, inScope]
   )
   // The plan works from the same scope, and fills the time in the order Next
   // Up would pick: the whole ranking, not just the eight shown on that tab.
@@ -288,7 +282,7 @@ export default function SuggestionsPage() {
       <div className="page-head">
         <div>
           <h1 className="page-title">What Next</h1>
-          <p className="page-sub">Built only from your own library: what you finish, what you drop, how long things take you.</p>
+          <p className="page-sub">Picked from your own library and taste.</p>
         </div>
       </div>
 
@@ -301,23 +295,6 @@ export default function SuggestionsPage() {
         </Panel>
       ) : (
         <>
-          {/* ── Profile readout ── */}
-          <ProfileStrip profile={profile} windows={windows} />
-
-          {/* ── Missing-data nudge ── */}
-          {missingData > 0 && (
-            <div className="card" style={{ marginBottom: 20, padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
-              <p style={{ fontSize: 14, color: 'var(--text-mid)', margin: 0, lineHeight: 1.5, flex: '1 1 260px' }}>
-                {enriching
-                  ? `Looking up genres: ${enriching.done} of ${enriching.total}…`
-                  : `${missingData} ${missingData === 1 ? 'entry has' : 'entries have'} no genre data, so the engine is working blind on ${missingData === 1 ? 'it' : 'them'}.`}
-              </p>
-              <Btn color="#d97706" filled onClick={runEnrich} disabled={!!enriching}>
-                {enriching ? 'Working…' : 'Fill in the gaps'}
-              </Btn>
-            </div>
-          )}
-
           {/* ── Mode + category selector ── */}
           <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div className="tabs" role="tablist" aria-label="What to suggest" style={{ flex: '1 1 auto', minWidth: 0, marginBottom: 0 }}>
@@ -325,8 +302,7 @@ export default function SuggestionsPage() {
                 const on = mode === m.id
                 const Icon = m.icon
                 const count = m.id === 'next' ? nextUp.length
-                  : m.id === 'time' ? fits.filter((f) => f.fit === 'finish').length
-                  : m.id === 'triage' ? stalled.length : null
+                  : m.id === 'time' ? fits.filter((f) => f.fit === 'finish').length : null
                 return (
                   <button key={m.id} type="button" role="tab" className="tab" aria-selected={on} onClick={() => setMode(m.id)}>
                     <Icon size={16} aria-hidden="true" /> {m.label}
@@ -345,7 +321,7 @@ export default function SuggestionsPage() {
           {mode === 'next' && (
             <Panel accent={activeMode.accent}
               title="Next Up"
-              sub="Picked from what you already own. Weighted by your own ranking, then corrected for what your history says you actually finish.">
+              sub="From what you own: your ranking, corrected for what you actually finish.">
               {nextUp.length === 0 ? (
                 <Empty>Nothing in your backlog for this filter.<br />Your backlog being empty is the point — go find something in Discover.</Empty>
               ) : (
@@ -364,7 +340,7 @@ export default function SuggestionsPage() {
           {mode === 'time' && (
             <Panel accent={activeMode.accent}
               title="Time I Have"
-              sub="Ranked by what this sitting can finish, not by taste. Fullest use of the window first.">
+              sub="What fits the time you have, best use of it first.">
               {/* Pick the sitting. Declared windows first, then a manual box so
                   this still works for someone who never set a window up. */}
               <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
@@ -423,25 +399,6 @@ export default function SuggestionsPage() {
               paceHours={profile.pace.hoursPerWeek} windowHours={weeklyHobbyHours(windows)} />
           )}
 
-          {mode === 'triage' && (
-            <Panel accent={activeMode.accent}
-              title="Finish or Drop"
-              sub={`Things you started and haven't touched in a month or more. This is the mode that makes your backlog smaller.`}>
-              {stalled.length === 0 ? (
-                <Empty>Nothing is stalled. Everything you&apos;ve started is still moving.</Empty>
-              ) : (
-                <div className="sg-list">
-                  {stalled.map((s) => (
-                    <TriageRow key={s.entry.id} item={s} busy={busy === s.entry.id}
-                      onDone={() => setStatus(s.entry, 'completed', 'marked finished')}
-                      onDrop={() => setStatus(s.entry, 'dropped', 'dropped')}
-                      onOpen={() => router.push(`/entry?id=${s.entry.id}`)} />
-                  ))}
-                </div>
-              )}
-            </Panel>
-          )}
-
           {mode === 'discover' && (
             <Panel accent={activeMode.accent}
               title="Discover"
@@ -495,8 +452,10 @@ export default function SuggestionsPage() {
             </Panel>
           )}
 
-          {/* ── Why: the model, laid bare ── */}
-          <WhyPanel profile={profile} category={category} entryHobbies={entryHobbies.map((h) => h.id)} />
+          {mode === 'taste' && (
+            <TastePanel profile={profile} hobbies={entryHobbies.map((h) => h.id)} corrections={corrections} onCorrect={correct}
+              missingData={missingData} enriching={enriching} onEnrich={runEnrich} />
+          )}
         </>
       )}
     </div>
@@ -504,67 +463,6 @@ export default function SuggestionsPage() {
 }
 
 // ── Profile readout ──────────────────────────────────────────────────────────
-
-function ProfileStrip({ profile, windows }: { profile: TasteProfile; windows: TimeWindow[] }) {
-  const topGenre = Object.values(profile.byCategory)
-    .flatMap((t) => t?.genres ?? [])
-    .filter((g) => g.evidence >= 1)
-    .sort((a, b) => b.score - a.score)[0]
-
-  // A declared week and a measured one answer different questions, so when both
-  // exist the tile shows the declared hours (what you can plan against) and names
-  // the measured figure underneath -- the gap between them is the useful part.
-  const declared = weeklyHobbyHours(windows)
-  const declaredWeeks = weeksToClear(profile.backlogHours, windows)
-  const paceSub = declared > 0
-    ? profile.pace.hoursPerWeek > 0
-      ? `declared · you actually log ${profile.pace.hoursPerWeek}h`
-      : 'declared in your windows'
-    : profile.pace.basis === 'none' ? 'no recent activity' : `per week, from your ${profile.pace.basis}`
-
-  const cells: Array<{ label: string; value: string; sub: string; accent: string }> = [
-    {
-      label: declared > 0 ? 'Hobby Time' : 'Your Pace',
-      value: declared > 0 ? `${declared}h` : profile.pace.hoursPerWeek > 0 ? `${profile.pace.hoursPerWeek}h` : '—',
-      sub: paceSub,
-      accent: '#099bbe',
-    },
-    {
-      label: 'Backlog',
-      value: declaredWeeks != null
-        ? `${Math.round((declaredWeeks / 4.345) * 10) / 10}mo`
-        : profile.backlogMonths != null ? `${profile.backlogMonths}mo` : `${profile.backlogHours}h`,
-      sub: declaredWeeks != null
-        ? `${profile.backlogHours}h at ${declared}h a week`
-        : profile.backlogMonths != null ? `${profile.backlogHours}h at your pace` : 'estimated hours',
-      accent: (declaredWeeks != null ? declaredWeeks / 4.345 : profile.backlogMonths ?? 0) > 12 ? '#f15959' : '#d97706',
-    },
-    {
-      label: 'Evidence',
-      value: String(profile.totalEvidence),
-      sub: 'finished or abandoned',
-      accent: '#a577f2',
-    },
-    {
-      label: 'Strongest Taste',
-      value: topGenre ? topGenre.tag : '—',
-      sub: topGenre ? `${topGenre.finished} finished` : 'needs more genre data',
-      accent: '#22c55e',
-    },
-  ]
-
-  return (
-    <dl className="figures" style={{ marginBottom: 20 }}>
-      {cells.map((c) => (
-        <div key={c.label}>
-          <dt>{c.label}</dt>
-          <dd style={{ textTransform: 'capitalize', overflowWrap: 'anywhere' }}>{c.value}</dd>
-          <span className="fig-note">{c.sub}</span>
-        </div>
-      ))}
-    </dl>
-  )
-}
 
 // ── Rows ─────────────────────────────────────────────────────────────────────
 
@@ -594,7 +492,6 @@ function NextUpRow({ pick, index, busy, plan, onStart, onOpen }: {
         <Tag color={accent}>{HOBBY_MAP[e.hobby_category]?.label}</Tag>
         {h > 0 && <Tag>{hrs(h)}</Tag>}
         {pick.priorityRank != null && <Tag color="#d97706">Your #{pick.priorityRank}</Tag>}
-        {tagsOf(e).slice(0, 2).map((t) => <Tag key={t}>{t}</Tag>)}
       </>}
       actions={<>
         <Btn color={accent} filled onClick={onStart} disabled={busy}>Start</Btn>
@@ -603,7 +500,6 @@ function NextUpRow({ pick, index, busy, plan, onStart, onOpen }: {
       {pick.override && <Note icon={AlertTriangle}>{pick.override}</Note>}
       <Reasons items={pick.reasons} accent={accent} />
       {plan && <Note icon={CalendarClock}>{plan.reason}</Note>}
-      <ScoreBar score={pick.score} accent={accent} />
     </Suggestion>
   )
 }
@@ -647,37 +543,6 @@ function FitRow({ pick, busy, onStart, onOpen }: {
   )
 }
 
-const VERDICT_LABEL = { finish: 'Finish it', drop: 'Drop it', unclear: 'Your call' } as const
-
-function TriageRow({ item, busy, onDone, onDrop, onOpen }: {
-  item: TasteProfile['stalled'][number]; busy: boolean
-  onDone: () => void; onDrop: () => void; onOpen: () => void
-}) {
-  const e = item.entry
-  const hobbyAccent = HOBBY_MAP[e.hobby_category]?.accent ?? '#a577f2'
-  const verdictColor = item.verdict === 'finish' ? '#22c55e' : item.verdict === 'drop' ? '#f15959' : 'var(--text-dim)'
-  return (
-    <Suggestion accent={verdictColor}
-      cover={<Cover url={e.cover_url} title={e.title} accent={hobbyAccent} size="sm" />}
-      title={e.title}
-      tags={<>
-        <Tag color={verdictColor}>{VERDICT_LABEL[item.verdict]}</Tag>
-        <Tag color={hobbyAccent}>{HOBBY_MAP[e.hobby_category]?.label}</Tag>
-        <Tag>
-          {item.daysSinceTouch} days idle{item.touchSource === 'updated' ? ' (approx.)' : ''}
-        </Tag>
-        {item.progressPct != null && <Tag>{item.progressPct}% done</Tag>}
-        {item.hoursRemaining != null && item.hoursRemaining > 0 && <Tag>{hrs(item.hoursRemaining)} left</Tag>}
-      </>}
-      actions={<>
-        <Btn color="#22c55e" filled={item.verdict === 'finish'} onClick={onDone} disabled={busy}>Mark Finished</Btn>
-        <Btn color="#f15959" filled={item.verdict === 'drop'} onClick={onDrop} disabled={busy}>Drop</Btn>
-        <Btn onClick={onOpen}>Open</Btn>
-      </>}>
-      <Reasons items={[item.reason, touchLine(item.touchSource, item.touchedAt)]} accent={verdictColor} />
-    </Suggestion>
-  )
-}
 
 function DiscoverRow({ pick, index, busy, onAdd }: {
   pick: DiscoveryPick; index: number; busy: boolean; onAdd: () => void
@@ -703,125 +568,3 @@ function DiscoverRow({ pick, index, busy, onAdd }: {
 
 // ── The model, laid bare ─────────────────────────────────────────────────────
 
-function WhyPanel({ profile, category, entryHobbies }: {
-  profile: TasteProfile; category: HobbyCategory | 'all'; entryHobbies: HobbyCategory[]
-}) {
-  const [open, setOpen] = useState(false)
-  const cats = (category === 'all' ? entryHobbies : [category]).filter((c) => profile.byCategory[c])
-
-  return (
-    <div style={{ marginTop: 24 }}>
-      <button onClick={() => setOpen((o) => !o)}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: 'transparent', border: '1px solid var(--border-dim)', color: 'var(--text-dim)', fontSize: 12, cursor: 'pointer' }}>
-        <RefreshCw size={12} /> {open ? 'Hide' : 'Show'} what the engine thinks it knows
-      </button>
-
-      {open && (
-        <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {profile.lengthSensitivity > 0.05 && (
-            <p className="ink" style={{ fontSize: 12, margin: 0, lineHeight: 1.6, ...accentVar('#d97706') }}>
-              Your reviews complain about things running long more often than they praise tight
-              pacing, so long titles are marked down a little beyond what your finish rate alone
-              would say.
-            </p>
-          )}
-          {cats.map((cat) => {
-            const t = profile.byCategory[cat]!
-            const accent = HOBBY_MAP[cat].accent
-            const top = t.genres.filter((g) => g.evidence >= 1).slice(0, 5)
-            const bottom = t.genres.filter((g) => g.evidence >= 1 && g.score < -0.05).slice(-4).reverse()
-            const buckets = t.buckets.filter((b) => b.finished + b.abandoned > 0)
-            return (
-              <Panel key={cat} accent={accent}
-                title={HOBBY_MAP[cat].pluralLabel}
-                sub={t.confident
-                  ? `${t.sample} decided items · you finish ${Math.round(t.overallFinishRate * 100)}% of what you start`
-                  : `Only ${t.sample} decided ${t.sample === 1 ? 'item' : 'items'} — not enough to be confident yet`}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 22 }}>
-                  <div>
-                    <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 10px' }}>
-                      Genre Affinity
-                    </p>
-                    {top.length === 0 ? (
-                      <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: 0 }}>No genre data yet.</p>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        {[...top, ...bottom.filter((b) => !top.includes(b))].map((g) => (
-                          <div key={g.tag} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                            <span style={{ fontSize: 12, color: 'var(--text-dim)', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textTransform: 'capitalize' }}>
-                              {g.tag}
-                            </span>
-                            {/* Centre-anchored bar: right of centre is a yes, left is a no. */}
-                            <div style={{ width: 90, height: 5, background: 'var(--bg-base)', border: '1px solid var(--border-dim)', position: 'relative', flexShrink: 0 }}>
-                              <div style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 1, background: 'var(--border-dim)' }} />
-                              <div style={{
-                                position: 'absolute', top: 0, bottom: 0,
-                                left: g.score >= 0 ? '50%' : `${50 + Math.max(-50, g.score * 100)}%`,
-                                width: `${Math.min(50, Math.abs(g.score) * 100)}%`,
-                                background: g.score >= 0 ? accent : '#f15959',
-                              }} />
-                            </div>
-                            <span style={{ fontSize: 12, color: 'var(--text-dim)', width: 44, textAlign: 'right', flexShrink: 0 }}>
-                              {g.finished}✓ {g.abandoned}✕
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '0 0 10px' }}>
-                      Finish Rate by Length
-                    </p>
-                    {buckets.length === 0 ? (
-                      <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: 0 }}>No length data yet.</p>
-                    ) : (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                        {buckets.map((b) => {
-                          const n = b.finished + b.abandoned
-                          const rate = b.raw ?? 0
-                          return (
-                            <div key={b.label} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span style={{ fontSize: 12, color: 'var(--text-dim)', width: 62, flexShrink: 0 }}>{b.label}</span>
-                              <div style={{ flex: 1, height: 5, background: 'var(--bg-base)', border: '1px solid var(--border-dim)' }}>
-                                <div style={{ height: '100%', width: `${Math.round(rate * 100)}%`, background: rate >= 0.5 ? accent : '#f15959' }} />
-                              </div>
-                              <span style={{ fontSize: 12, color: 'var(--text-dim)', width: 56, textAlign: 'right', flexShrink: 0 }}>
-                                {Math.round(rate * 100)}% of {n}
-                              </span>
-                            </div>
-                          )
-                        })}
-                        {t.medianFinishedHours != null && (
-                          <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: '4px 0 0', lineHeight: 1.6 }}>
-                            Median finished: {hrs(t.medianFinishedHours)}
-                            {t.longestFinishedHours != null && ` · longest: ${hrs(t.longestFinishedHours)}`}
-                            {t.abandonedMedianHours != null && ` · median abandoned: ${hrs(t.abandonedMedianHours)}`}
-                          </p>
-                        )}
-                        {t.ongoing && t.ongoing.finished + t.ongoing.abandoned > 0 && (
-                          <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: 0 }}>
-                            Still-airing shows: finished {t.ongoing.finished} of {t.ongoing.finished + t.ongoing.abandoned}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </Panel>
-            )
-          })}
-          {profile.ratingBaseline && profile.ratingBaseline.count >= 5 && (
-            <p style={{ fontSize: 12, color: 'var(--text-dim)', margin: 0, lineHeight: 1.7 }}>
-              Your ratings average {Math.round(profile.ratingBaseline.mean * 10) / 10}/10 across{' '}
-              {profile.ratingBaseline.count} items (spread ±{Math.round(profile.ratingBaseline.sd * 10) / 10}).
-              Scores are read against your own scale, not against 10 — an 8 from someone who rates
-              everything 9 is a complaint.
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}

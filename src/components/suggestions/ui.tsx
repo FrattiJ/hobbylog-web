@@ -50,11 +50,12 @@ export function Btn({ children, onClick, color, disabled, filled }: {
 }
 
 /** The "why" list under every suggestion. */
-export function Reasons({ items }: { items: string[]; accent?: string }) {
+/** The two strongest reasons; the rest only repeat them. */
+export function Reasons({ items, max = 2 }: { items: string[]; accent?: string; max?: number }) {
   if (items.length === 0) return null
   return (
     <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {items.map((r, i) => (
+      {items.slice(0, max).map((r, i) => (
         <li key={i} style={{ display: 'flex', gap: 6, fontSize: 14, color: 'var(--text-mid)', lineHeight: 1.45 }}>
           <ChevronRight size={14} aria-hidden="true" className="ink" style={{ flexShrink: 0, marginTop: 3 }} />
           <span>{r}</span>

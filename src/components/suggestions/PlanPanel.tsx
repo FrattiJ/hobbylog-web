@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { ink, accentVar } from '@/components/ui/accent'
+import { accentVar } from '@/components/ui/accent'
 import Link from 'next/link'
 import type { Entry } from '@/types/database'
 import { HOBBY_MAP, STATUS_COLORS, statusLabelFor } from '@/lib/hobbies'
@@ -79,6 +79,15 @@ function ItemRow({ item, index, children }: { item: PlanItem; index: number; chi
   )
 }
 
+// The coming weeks against a usual one, as shares of the pace you log.
+const PACE_STEPS = [
+  { label: 'Much less', share: 0.5 },
+  { label: 'A bit less', share: 0.75 },
+  { label: 'Same as usual', share: 1 },
+  { label: 'A bit more', share: 1.25 },
+  { label: 'Much more', share: 1.5 },
+]
+
 export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
   /** The library, narrowed to the hobbies in scope. */
   entries: Entry[]
@@ -93,7 +102,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
   const confirm = useConfirm()
   const [today] = useState(() => todayIso())
 
-  const [hours, setHours] = useState(() => (paceHours > 0 ? paceHours : windowHours > 0 ? windowHours : 5))
+  const [hours, setHours] = useState(() => (paceHours > 0 ? Math.round(paceHours * 2) / 2 : windowHours > 0 ? windowHours : 5))
   const [goal, setGoal] = useState(() => addDays(todayIso(), 90))
   const [mode, setMode] = useState<PlanMode>('balanced')
   const [left, setLeft] = useState<Set<string>>(new Set())
@@ -223,25 +232,37 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
   const dailyMinutes = Math.round((hours / 7) * 60)
   return (
     <Panel accent={ACCENT} title="Plan to a Date"
-      sub="Say how much time you have and when you want to be done. The plan fills that time from what you already own, with the day each thing would be finished."
+      sub="Pick a date. The plan fills the time you usually have with what you already own, and shows the day each thing would be done."
       right={editing ? <Btn onClick={() => setEditing(false)}>Back to Saved Plan</Btn> : undefined}>
       <div className="plan-fields">
         <div className="plan-field">
-          <label htmlFor="plan-hours" style={fieldLabel}>Hours you have each week</label>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <input id="plan-hours" type="number" min={0.5} max={100} step={0.5} value={hours}
-              onChange={(e) => setHours(Math.max(0.5, Math.min(100, Number(e.target.value) || 0.5)))}
-              className="input" style={{ width: 92 }} />
-            {paceHours > 0 && <Chip on={hours === paceHours} onClick={() => setHours(paceHours)}>Your pace, {paceHours}h</Chip>}
-            {windowHours > 0 && <Chip on={hours === windowHours} onClick={() => setHours(windowHours)}>Your windows, {windowHours}h</Chip>}
-            {[3, 7, 14].filter((h) => h !== paceHours && h !== windowHours).map((h) => (
-              <Chip key={h} on={hours === h} onClick={() => setHours(h)}>{h}h</Chip>
-            ))}
-          </div>
-          <p style={hint}>
-            About {dailyMinutes >= 60 ? fmtHours(hours / 7) : `${dailyMinutes} minutes`} a day.
-            {paceHours > 0 ? ' Your pace is what your sessions and finishes of the last twelve weeks add up to.' : ''}
-          </p>
+          {/* Free time changes week to week, so the plan starts from the hours you
+              actually log and only asks whether the coming weeks look lighter or
+              busier than usual. */}
+          <span id="plan-time" style={fieldLabel}>Your time</span>
+          {paceHours > 0 ? (
+            <>
+              <div className="chips" role="group" aria-labelledby="plan-time">
+                {PACE_STEPS.map((st) => {
+                  const h = Math.round(paceHours * st.share * 2) / 2
+                  return <Chip key={st.label} on={hours === h} onClick={() => setHours(h)}>{st.label}</Chip>
+                })}
+              </div>
+              <p style={hint}>
+                About {fmtHours(hours)} a week{hours !== Math.round(paceHours * 2) / 2 ? ` (you usually log ${fmtHours(paceHours)})` : ', what you have logged lately'}, so {dailyMinutes >= 60 ? fmtHours(hours / 7) : `${dailyMinutes} minutes`} a day on average.
+              </p>
+            </>
+          ) : (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <input id="plan-hours" type="number" min={0.5} max={100} step={0.5} value={hours} aria-labelledby="plan-time"
+                  onChange={(e) => setHours(Math.max(0.5, Math.min(100, Number(e.target.value) || 0.5)))}
+                  className="input" style={{ width: 92 }} />
+                <span className="muted small">hours a week</span>
+              </div>
+              <p style={hint}>Log a few sessions and the plan uses your real pace instead of a guess.</p>
+            </>
+          )}
         </div>
 
         <div className="plan-field">
