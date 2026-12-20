@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Home, Search, Settings, Plus, Clock, NotebookPen, Users, Sparkles, History, ListChecks } from 'lucide-react'
@@ -11,6 +12,7 @@ import { useQuickActions } from './QuickActions'
 import { accentVar } from './ui/accent'
 import Logo from './Logo'
 import Avatar from './ui/Avatar'
+import { useSwipeDown } from './ui/useSwipeDown'
 
 /** The path without a trailing slash, so /games/ and /games match. */
 export function cleanPath(pathname: string): string {
@@ -46,7 +48,7 @@ function NavItem({ href, icon: Icon, label, accent, also, shortcut }: {
 
 export default function Sidebar({ profile, open, onNavigate }: {
   profile: Profile | null
-  /** On a phone the sidebar is a drawer, and this says whether it is out. */
+  /** On a phone this is a sheet that rises from the bottom bar, and this says whether it is up. */
   open: boolean
   onNavigate: () => void
 }) {
@@ -54,10 +56,23 @@ export default function Sidebar({ profile, open, onNavigate }: {
   const { enabledHobbies } = useHobbies()
   const { openAdd, openLog } = useQuickActions()
   const name = profile?.username ?? 'You'
+  const sheet = useRef<HTMLElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  useSwipeDown(sheet, scroller, open, onNavigate)
+
+  // Opened from the Menu button, the sheet takes focus and hands it back after.
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    sheet.current?.focus({ preventScroll: true })
+    return () => opener?.focus({ preventScroll: true })
+  }, [open])
 
   return (
-    <aside id="app-nav" className={`sidebar${open ? ' open' : ''}`} aria-label="Main navigation"
+    <aside id="app-nav" ref={sheet} tabIndex={-1} className={`sidebar${open ? ' open' : ''}`} aria-label="Main navigation"
       onClick={(e) => { if ((e.target as HTMLElement).closest('a')) onNavigate() }}>
+      <span className="sheet-grip" aria-hidden="true" />
+      <div ref={scroller} className="sidebar-scroll">
       <Link href="/dashboard" className="sidebar-brand" aria-label="Hobbylog home">
         <Logo />
         <span className="wordmark" translate="no">HOBBYLOG</span>
@@ -73,13 +88,13 @@ export default function Sidebar({ profile, open, onNavigate }: {
       </div>
 
       <nav className="nav">
-        <div className="nav-group">
+        <div className="nav-group nav-primary">
           <NavItem href="/dashboard" icon={Home} label="Home" />
           <NavItem href="/search" icon={Search} label="Search" shortcut="/" />
           <NavItem href="/suggestions" icon={Sparkles} label="What Next" />
         </div>
 
-        <div className="nav-group" role="group" aria-labelledby="nav-hobbies">
+        <div className="nav-group nav-hobbies" role="group" aria-labelledby="nav-hobbies">
           <p id="nav-hobbies" className="nav-label">Hobbies</p>
           {enabledHobbies.map((hobby) => {
             const Icon = HOBBY_ICON_MAP[hobby.icon]
@@ -87,7 +102,7 @@ export default function Sidebar({ profile, open, onNavigate }: {
           })}
         </div>
 
-        <div className="nav-group divided">
+        <div className="nav-group nav-places divided">
           {/* Shelf, Timeline and Stats are one destination with three tabs. */}
           <NavItem href="/shelf" icon={History} label="History" also={['/timeline', '/stats']} />
           <NavItem href="/lists" icon={ListChecks} label="Lists" />
@@ -109,6 +124,7 @@ export default function Sidebar({ profile, open, onNavigate }: {
             <Settings size={18} aria-hidden="true" />
           </Link>
         </div>
+      </div>
       </div>
     </aside>
   )

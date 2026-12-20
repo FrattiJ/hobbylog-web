@@ -376,9 +376,11 @@ a.figure { transition: var(--t-fast); }
 
 .sidebar {
   position: fixed; top: 0; bottom: 0; left: 0; z-index: 60; width: var(--sidebar-w);
-  display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
-  background: var(--bg-panel); border-right: 1px solid var(--border-dim);
+  display: flex; flex-direction: column;
+  background: var(--bg-panel); border-right: 1px solid var(--border-dim); outline: none;
 }
+.sidebar-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
+.sheet-grip { display: none; }
 .sidebar-brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; text-decoration: none; }
 .wordmark { font-family: var(--font-display); font-size: 14px; font-weight: 900; letter-spacing: 0.05em; color: var(--text-hi); }
 .sidebar-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 4px 14px 10px; }
@@ -420,12 +422,45 @@ a.figure { transition: var(--t-fast); }
 
 @media (max-width: 768px) {
   .main { margin-left: 0; padding-top: var(--topbar-h); padding-bottom: calc(var(--bottombar-h) + env(safe-area-inset-bottom)); }
+  /* The menu is a sheet that rises from behind the bottom bar, where the Menu
+     button is. The bar stays on top and in reach, so the same button closes it. */
   .sidebar {
-    z-index: 85; width: min(86vw, 300px); transform: translateX(-100%); visibility: hidden;
-    transition: transform 0.22s var(--ease-out), visibility 0s linear 0.22s;
+    --cut: 14px; --bar: calc(var(--bottombar-h) + env(safe-area-inset-bottom));
+    z-index: 85; top: auto; right: 0; bottom: var(--bar); width: auto;
+    max-height: calc(100dvh - var(--bar) - var(--topbar-h) - 12px);
+    border-right: 0; border-top: 1px solid var(--border-strong); overscroll-behavior: contain;
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
+    transform: translateY(calc(100% + var(--bar))); visibility: hidden;
+    transition: transform 0.2s ease-in, visibility 0s linear 0.2s;
   }
-  .sidebar.open { transform: none; visibility: visible; box-shadow: var(--shadow-pop); transition: transform 0.22s var(--ease-out); }
-  .sidebar-actions { display: none; }
+  .sidebar::before {
+    content: ''; position: absolute; top: -1px; left: 0; width: var(--cut); height: var(--cut); pointer-events: none;
+    background: linear-gradient(to bottom right, transparent calc(50% - 0.75px), var(--border-strong) calc(50% - 0.75px), var(--border-strong) calc(50% + 0.75px), transparent calc(50% + 0.75px));
+  }
+  .sidebar.open { transform: translateY(var(--drag, 0px)); visibility: visible; transition: transform 0.32s var(--ease-out); }
+  .sidebar.dragging { transition: none; }
+  .sheet-grip { display: block; flex-shrink: 0; width: 40px; height: 4px; margin: 10px auto 4px; background: var(--border-strong); touch-action: none; }
+  .sidebar-scroll { padding-bottom: 14px; }
+  .sidebar-brand, .sidebar-actions, .nav-primary { display: none; }
+
+  /* Hobbies: two columns of plates, each a full thumb target. */
+  .nav { padding: 0 14px; }
+  .nav-label { padding: 8px 2px 8px; }
+  .nav-hobbies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; }
+  .nav-hobbies .nav-label { grid-column: 1 / -1; }
+  .nav-hobbies .nav-item { min-height: 52px; padding: 0 14px; color: var(--text-hi); background: var(--bg-card); border: 1px solid var(--border-dim); }
+  .nav-hobbies .nav-item > svg { color: color-mix(in srgb, var(--accent) var(--ink-mix), black); }
+  .nav-hobbies .nav-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-hobbies .nav-item[aria-current='page'] { background: var(--bg-selected); border-color: color-mix(in srgb, var(--accent) var(--ink-mix), black); }
+  .nav-item[aria-current='page']::before { display: none; }
+  .nav-item:active { background: var(--bg-hover); }
+
+  /* The other places: one row of four, icon over label, like the bar below. */
+  .nav-group.nav-places { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 14px; padding: 10px 0 0; }
+  .nav-places .nav-item { flex-direction: column; justify-content: center; gap: 5px; min-height: 60px; padding: 0 2px; font-size: 13px; }
+  .nav-places .nav-item[aria-current='page'] > svg { color: var(--text-hi); }
+
+  .sidebar-foot { margin: 10px 14px 0; padding: 12px 0 0; }
 
   .topbar {
     position: fixed; top: 0; left: 0; right: 0; z-index: 70; height: var(--topbar-h);
@@ -433,7 +468,7 @@ a.figure { transition: var(--t-fast); }
     background: var(--bg-panel); border-bottom: 1px solid var(--border-dim);
   }
   .bottombar {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 86;
     display: flex; align-items: stretch; height: calc(var(--bottombar-h) + env(safe-area-inset-bottom));
     padding: 0 4px env(safe-area-inset-bottom);
     background: var(--bg-panel); border-top: 1px solid var(--border-dim);

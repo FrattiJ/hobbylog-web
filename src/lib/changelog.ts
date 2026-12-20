@@ -21,6 +21,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'A project can name a GitHub repository under Edit Details. Once its webhook is added, each day you push commits becomes a session, with your commit messages as the note and a time estimated from the gaps between commits',
       'Time I Have puts what you are already in the middle of first, when the sitting is long enough to finish it',
       'Your Taste follows the hobby filter: pick a hobby and the genres, numbers and lengths are that hobby\'s',
+      'On a phone, Menu opens as a sheet from the bottom bar, right above the button. Hobbies are a grid of large buttons; press Menu again, tap outside or swipe down to close it',
       'On a phone: Log a Session opens on what you have in progress and the screen no longer moves behind it, the tabs on What Next only slide sideways, and the date and minutes fields at the end of a workout no longer overlap',
     ],
   },

@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
-import { Home, Sparkles, Plus, Clock, Menu, Search } from 'lucide-react'
+import { Home, Sparkles, Plus, Clock, Menu, Search, X } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase, arrivedViaRecoveryLink } from '@/lib/supabaseClient'
 import Sidebar, { isActive } from './Sidebar'
@@ -101,6 +101,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return () => window.removeEventListener(PROFILE_CHANGED_EVENT, loadProfile)
   }, [session, loadProfile, router])
 
+  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
   useEffect(() => { setDrawerOpen(false) }, [pathname])
 
   useEffect(() => {
@@ -175,18 +176,18 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             </Link>
           </header>
 
-          {drawerOpen && <div className="scrim" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
-          <Sidebar profile={profile} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
+          {drawerOpen && <div className="scrim" onClick={closeDrawer} aria-hidden="true" />}
+          <Sidebar profile={profile} open={drawerOpen} onNavigate={closeDrawer} />
 
           <main id="main" className="main">
             {children}
           </main>
 
           <nav className="bottombar" aria-label="Quick navigation">
-            <Link href="/dashboard" className="bb-item" aria-current={here('/dashboard')}>
+            <Link href="/dashboard" className="bb-item" aria-current={here('/dashboard')} onClick={closeDrawer}>
               <Home size={22} aria-hidden="true" /> Home
             </Link>
-            <Link href="/suggestions" className="bb-item" aria-current={here('/suggestions')}>
+            <Link href="/suggestions" className="bb-item" aria-current={here('/suggestions')} onClick={closeDrawer}>
               <Sparkles size={22} aria-hidden="true" /> What Next
             </Link>
             <button type="button" className="bb-item" onClick={quickActions.openAdd} aria-label="Add entry">
@@ -196,7 +197,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
               <Clock size={22} aria-hidden="true" /> Log
             </button>
             <button type="button" className="bb-item" onClick={() => setDrawerOpen((v) => !v)} aria-expanded={drawerOpen} aria-controls="app-nav">
-              <Menu size={22} aria-hidden="true" /> Menu
+              {drawerOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />} {drawerOpen ? 'Close' : 'Menu'}
             </button>
           </nav>
 
