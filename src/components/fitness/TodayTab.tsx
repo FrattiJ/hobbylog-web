@@ -516,14 +516,14 @@ export default function TodayTab() {
       </Button>
 
       <Rule>Session details</Rule>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
-        <div>
-          <Label style={{ marginBottom: 5 }}>Date</Label>
-          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <div className="field-row">
+        <div className="field">
+          <label className="label" htmlFor="wo-date">Date</label>
+          <Input id="wo-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
-        <div>
-          <Label style={{ marginBottom: 5 }}>Duration (min, blank uses the clock)</Label>
-          <Input value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="60" inputMode="numeric" />
+        <div className="field">
+          <label className="label" htmlFor="wo-duration">Minutes</label>
+          <Input id="wo-duration" value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="From the clock" inputMode="numeric" />
         </div>
       </div>
       <div style={{ marginTop: 10 }}>

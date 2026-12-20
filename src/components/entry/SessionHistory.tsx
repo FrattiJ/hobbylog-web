@@ -25,8 +25,8 @@ export function SessionHistory({ sessions, isRecipe, onDelete }: {
             <li key={s.id} className="row" style={{ background: 'var(--bg-base)' }}>
               <span className="muted small" style={{ flexShrink: 0, minWidth: 86 }}>{formatDay(s.date)}</span>
               <span className="row-main" style={{ fontSize: 14, color: 'var(--text-mid)' }}>
-                {[time, gained].filter(Boolean).join(' · ')}
-                {s.notes && <span style={{ display: 'block', color: 'var(--text-hi)', overflowWrap: 'anywhere' }}>{s.notes}</span>}
+                {[time, gained, s.source === 'github' ? 'From GitHub' : null].filter(Boolean).join(' · ')}
+                {s.notes && <span style={{ display: 'block', color: 'var(--text-hi)', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{s.notes}</span>}
               </span>
               <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={() => onDelete(s)} aria-label={`Delete the session from ${formatDay(s.date)}`}>
                 <Trash2 size={15} aria-hidden="true" />

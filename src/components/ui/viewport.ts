@@ -1,4 +1,4 @@
-// Two things every overlay needs on a phone, where the on-screen keyboard
+// Three things every overlay needs on a phone, where the on-screen keyboard
 // covers the bottom of the page without resizing it and iOS ignores
 // overflow: hidden on the page behind.
 
@@ -37,5 +37,37 @@ export function fitVisibleViewport(el: HTMLElement): () => void {
   return () => {
     vv.removeEventListener('resize', fit)
     vv.removeEventListener('scroll', fit)
+  }
+}
+
+/** Whether anything between `target` and `root` can still scroll the way a drag is going. */
+function canScroll(target: EventTarget | null, root: HTMLElement, down: boolean): boolean {
+  for (let el = target instanceof Element ? target : null; el && el !== root; el = el.parentElement) {
+    if (el.scrollHeight <= el.clientHeight || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue
+    if (down ? el.scrollTop + el.clientHeight < el.scrollHeight - 1 : el.scrollTop > 0) return true
+  }
+  return false
+}
+
+/**
+ * Stop a drag on an overlay from moving the screen. With the keyboard open iOS
+ * lets a finger pan the whole visible screen even over a pinned page, so a drag
+ * only goes through where the overlay itself has something left to scroll.
+ */
+export function containTouch(overlay: HTMLElement): () => void {
+  let startX = 0, startY = 0
+  const onStart = (e: TouchEvent) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY }
+  const onMove = (e: TouchEvent) => {
+    if (e.touches.length > 1) return
+    const dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY
+    if (Math.abs(dx) > Math.abs(dy)) return
+    // A finger moving up scrolls the content down.
+    if (!canScroll(e.target, overlay, dy < 0) && e.cancelable) e.preventDefault()
+  }
+  overlay.addEventListener('touchstart', onStart, { passive: true })
+  overlay.addEventListener('touchmove', onMove, { passive: false })
+  return () => {
+    overlay.removeEventListener('touchstart', onStart)
+    overlay.removeEventListener('touchmove', onMove)
   }
 }

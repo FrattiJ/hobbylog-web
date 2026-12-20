@@ -11,6 +11,8 @@ import { statusLabelFor, type HobbyConfig } from '@/lib/hobbies'
 import { searchTypeFor } from '@/lib/search'
 import { formatDay, todayIso, isoDayOf, dayToTimestamp } from '@/lib/format'
 import { pastFinishesOf, sortPast, ordinal, type PastFinish } from '@/lib/finishes'
+import { parseRepo } from '@/lib/github/commits'
+import { setRepoLink } from '@/lib/github/hook'
 import type { HobbyCategory } from '@/types/database'
 
 interface Draft {
@@ -19,16 +21,18 @@ interface Draft {
   completed: string
   total: string
   volumeTotal: string
+  repo: string
   isPrivate: boolean
 }
 
-function draftOf(entry: WebEntry): Draft {
+function draftOf(entry: WebEntry, repo: string | null): Draft {
   return {
     added: isoDayOf(entry.created_at),
     started: entry.date_started ?? '',
     completed: entry.date_completed ?? '',
     total: entry.progress_total != null ? String(entry.progress_total) : '',
     volumeTotal: entry.metadata?.volume_total != null ? String(entry.metadata.volume_total) : '',
+    repo: repo ?? '',
     isPrivate: !!entry.is_private,
   }
 }
@@ -39,18 +43,21 @@ function draftOf(entry: WebEntry): Draft {
  * Fields here save together with Save; closing with changes asks first. The
  * buttons in "Finished more than once" are actions and happen at once.
  */
-export default function EditDetailsDialog({ entry, hobby, totalLabel, onClose, onChanged, onDeleted }: {
+export default function EditDetailsDialog({ entry, hobby, totalLabel, repo: linkedRepo, onRepoChanged, onClose, onChanged, onDeleted }: {
   entry: WebEntry
   hobby: HobbyConfig | undefined
   /** What the total counts for this entry: pages, episodes, hours. */
   totalLabel: string | null
+  /** The GitHub repository this entry follows, if any. */
+  repo: string | null
+  onRepoChanged: (repo: string | null) => void
   onClose: () => void
   onChanged: () => void
   onDeleted: () => void
 }) {
   const confirm = useConfirm()
   const { error: toastError, success: toastSuccess } = useToast()
-  const [initial] = useState(() => draftOf(entry))
+  const [initial] = useState(() => draftOf(entry, linkedRepo))
   const [draft, setDraft] = useState(initial)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -88,6 +95,11 @@ export default function EditDetailsDialog({ entry, hobby, totalLabel, onClose, o
       setError('Dates cannot be in the future.')
       return
     }
+    const repo = draft.repo.trim() ? parseRepo(draft.repo) : null
+    if (draft.repo.trim() && !repo) {
+      setError('That is not a GitHub repository. Use owner/name, or paste its address from GitHub.')
+      return
+    }
     setError(null)
     setBusy(true)
     try {
@@ -101,6 +113,10 @@ export default function EditDetailsDialog({ entry, hobby, totalLabel, onClose, o
         ...(totalLabel && changed('total') ? { progress_total: draft.total ? parseFloat(draft.total) : null } : {}),
         // Only when the day actually changed, so the original time of day survives.
         ...(draft.added && changed('added') ? { created_at: dayToTimestamp(draft.added) } : {}),
+      }
+      if (repo !== linkedRepo) {
+        await setRepoLink(entry.id, repo)
+        onRepoChanged(repo)
       }
       if (isManga && changed('volumeTotal')) {
         await patchEntryMetadata(entry.id, { volume_total: draft.volumeTotal ? parseInt(draft.volumeTotal, 10) : null }, patch)
@@ -229,6 +245,15 @@ export default function EditDetailsDialog({ entry, hobby, totalLabel, onClose, o
                 <input id="ed-vols" className="input" type="number" inputMode="numeric" min={0} value={draft.volumeTotal} onChange={(e) => set('volumeTotal', e.target.value)} placeholder="Not set" />
               </div>
             )}
+          </div>
+        )}
+
+        {hobby?.repoLink && (
+          <div className="field">
+            <label className="label" htmlFor="ed-repo">GitHub repository (optional)</label>
+            <input id="ed-repo" className="input" value={draft.repo} onChange={(e) => set('repo', e.target.value)}
+              placeholder="owner/name" autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby="ed-repo-hint" />
+            <p id="ed-repo-hint" className="hint">For a coding project: each day you push commits becomes a session, with the commit messages as its note. Leave it empty for anything else.</p>
           </div>
         )}
 

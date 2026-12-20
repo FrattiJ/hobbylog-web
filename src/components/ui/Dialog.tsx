@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react'
 import { X } from 'lucide-react'
-import { lockScroll, fitVisibleViewport } from './viewport'
+import { lockScroll, fitVisibleViewport, containTouch } from './viewport'
 
 // Every dialog in the app: a chamfered card over a dimmed page on a laptop, a
 // sheet from the bottom edge on a phone (ui.css decides which). It closes on
@@ -40,6 +40,7 @@ export default function Dialog({ title, onClose, children, footer, width = 480, 
     const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const unlock = lockScroll()
     const unfit = overlayRef.current ? fitVisibleViewport(overlayRef.current) : () => {}
+    const untouch = overlayRef.current ? containTouch(overlayRef.current) : () => {}
     // A field that asked for focus (autoFocus) keeps it; otherwise the dialog
     // itself takes it, so a screen reader starts at the title.
     const node = ref.current
@@ -61,6 +62,7 @@ export default function Dialog({ title, onClose, children, footer, width = 480, 
     return () => {
       window.removeEventListener('keydown', onKey)
       stack.splice(stack.indexOf(me), 1)
+      untouch()
       unfit()
       unlock()
       returnTo?.focus()

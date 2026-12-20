@@ -43,9 +43,12 @@ export default function QuickLogModal({ entryId, onClose }: {
     getAllEntries().then((e) => setEntries(e.filter((x) => x.status !== 'completed' && x.status !== 'dropped')))
   }, [entryId])
 
-  const matches = query.trim().length >= 2
+  const searching = query.trim().length >= 2
+  // Before a search, what is underway, most recently touched first: the entry
+  // being logged is nearly always one of these.
+  const matches = searching
     ? entries.filter((e) => e.title.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8)
-    : []
+    : entries.filter((e) => e.status === 'in_progress').slice(0, 5)
 
   const kind = selected ? logKindOf(selected) : null
   const isCook = kind === 'cook'
@@ -82,9 +85,10 @@ export default function QuickLogModal({ entryId, onClose }: {
             <label className="label" htmlFor="log-find">Which entry?</label>
             <input id="log-find" className="input" value={query} onChange={(e) => setQuery(e.target.value)}
               placeholder="Search what you have going" autoFocus autoComplete="off" />
-            {query.trim().length >= 2 && matches.length === 0 && (
+            {searching && matches.length === 0 && (
               <p className="hint">Nothing in progress, on your backlog or wishlist matches that.</p>
             )}
+            {!searching && matches.length > 0 && <p className="hint" style={{ marginTop: 10 }}>In progress</p>}
             {matches.length > 0 && (
               <ul className="rows" style={{ marginTop: 6 }}>
                 {matches.map((e) => {

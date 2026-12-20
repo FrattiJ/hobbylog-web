@@ -209,11 +209,11 @@ const SLOP_HOURS = 0.17
  * What to do with `availableHours`, best use first.
  *
  * The ranking is the whole feature, and it is deliberately NOT the taste
- * ranking. Among things you can finish, the best use of a sitting is the one
- * that fills it — closing out a 1h50m film in a two-hour window beats clearing a
- * 22-minute episode, even if the episode scores higher on taste, because the
- * window is the scarce thing, not the appetite. Ties break toward what's already
- * started, since an unfinished thing costs you the re-entry otherwise.
+ * ranking. Something already underway that this sitting finishes comes first:
+ * leaving it open costs the re-entry later, and closing it is the surest win.
+ * After those, the best use of a sitting is the one that fills it: a 1h50m film
+ * in a two-hour window beats a 22-minute episode, even if the episode scores
+ * higher on taste, because the window is the scarce thing, not the appetite.
  */
 export function fitsIn(
   entries: Entry[],
@@ -258,17 +258,11 @@ export function fitsIn(
   }
 
   const rank: Record<Fit, number> = { finish: 0, dent: 1, too_long: 2 }
+  const started = (x: Entry) => (x.status === 'in_progress' ? 0 : 1)
   return out.sort((a, b) => {
     if (rank[a.fit] !== rank[b.fit]) return rank[a.fit] - rank[b.fit]
-    if (a.fit === 'finish') {
-      // Fullest use of the window first.
-      if (b.utilization !== a.utilization) return b.utilization - a.utilization
-    } else if (a.hoursRemaining !== b.hoursRemaining) {
-      // Nearest to done first.
-      return a.hoursRemaining - b.hoursRemaining
-    }
-    const started = (x: Entry) => (x.status === 'in_progress' ? 0 : 1)
-    return started(a.entry) - started(b.entry)
+    if (a.fit !== 'finish') return a.hoursRemaining - b.hoursRemaining
+    return started(a.entry) - started(b.entry) || b.utilization - a.utilization
   })
 }
 

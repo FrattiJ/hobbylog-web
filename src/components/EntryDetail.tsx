@@ -28,6 +28,8 @@ import { accentVar } from './ui/accent'
 import { useAutosave, SaveIndicator, NumberField, type SaveState } from './entry/fields'
 import { SessionHistory } from './entry/SessionHistory'
 import EditDetailsDialog from './entry/EditDetailsDialog'
+import { GithubCard } from './entry/GithubCard'
+import { getRepoLink } from '@/lib/github/hook'
 import { CoverArt, EntryFacts, Community } from './entry/CoverPanel'
 
 const numOrNull = (v: unknown): number | null => (v == null || v === '' || isNaN(Number(v)) ? null : Number(v))
@@ -105,6 +107,10 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
 
   const [recipeDraft, setRecipeDraft] = useState<RecipeData | null>(null)
   const [editOpen, setEditOpen] = useState(false)
+  const [repo, setRepo] = useState<string | null>(null)
+  useEffect(() => {
+    if (hobby?.repoLink) getRepoLink(entry.id).then(setRepo).catch(() => {})
+  }, [entry.id, hobby?.repoLink])
   const [sessions, setSessions] = useState<Session[]>([])
   const [photos, setPhotos] = useState<Photo[]>([])
   const [community, setCommunity] = useState<CommunityStats | null>(null)
@@ -464,6 +470,8 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
             </section>
           )}
 
+          {repo && <GithubCard entryId={entry.id} repo={repo} />}
+
           <SessionHistory sessions={sessions} isRecipe={isRecipe} onDelete={removeSession} />
 
           {/* Photos only for creative/manual hobbies (Projects, Art, Cooking) */}
@@ -472,7 +480,7 @@ export default function EntryDetail({ entry, onBack, onChanged }: {
       </div>
 
       {editOpen && (
-        <EditDetailsDialog entry={entry} hobby={hobby} totalLabel={totalLabelFor(entry, hobby, subtype)}
+        <EditDetailsDialog entry={entry} hobby={hobby} totalLabel={totalLabelFor(entry, hobby, subtype)} repo={repo} onRepoChanged={setRepo}
           onClose={() => setEditOpen(false)} onChanged={onChanged} onDeleted={onBack} />
       )}
     </div>

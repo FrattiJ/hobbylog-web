@@ -23,6 +23,8 @@ export interface HobbyConfig {
   // offer a Wishlist status, kept apart from the backlog so that ranking,
   // backlog hours and What Next only ever count what you actually have.
   wishlist?: boolean
+  // An entry can name a GitHub repository whose commits log themselves as sessions.
+  repoLink?: boolean
   // Entries are recipes: ingredients, steps, meal tags, difficulty and cook time
   // in place of a progress bar, and progress_current counts the times it was made.
   recipe?: boolean
@@ -91,6 +93,7 @@ export const HOBBIES: HobbyConfig[] = [
     percentBased: true,
     hideRating: true,
     wishlist: true,
+    repoLink: true,
   },
   {
     id: 'fitness',

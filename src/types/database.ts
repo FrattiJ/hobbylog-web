@@ -42,6 +42,8 @@ export interface Session {
   duration_minutes: number | null
   progress_logged: number | null
   notes: string | null
+  /** Set when the session was not typed in: 'github' for a day's commits. */
+  source?: string | null
   created_at: string
 }
 

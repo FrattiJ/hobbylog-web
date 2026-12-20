@@ -1,6 +1,6 @@
 // Bump APP_VERSION and add an entry when shipping tester-visible changes — the
 // "What's New" popup fires for anyone whose last-seen version is older.
-export const APP_VERSION = '0.14.0'
+export const APP_VERSION = '0.14.1'
 
 // A release's headline changes, walked through one at a time before the full
 // list. Each step pairs a short claim with a miniature of the page it is about;
@@ -14,6 +14,16 @@ export interface Tour { steps: TourStep[]; cta: { label: string; href: string } 
 export interface ChangelogEntry { version: string; date: string; items: string[]; tour?: Tour }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.14.1',
+    date: 'Dec 2026',
+    items: [
+      'A project can name a GitHub repository under Edit Details. Once its webhook is added, each day you push commits becomes a session, with your commit messages as the note and a time estimated from the gaps between commits',
+      'Time I Have puts what you are already in the middle of first, when the sitting is long enough to finish it',
+      'Your Taste follows the hobby filter: pick a hobby and the genres, numbers and lengths are that hobby\'s',
+      'On a phone: Log a Session opens on what you have in progress and the screen no longer moves behind it, the tabs on What Next only slide sideways, and the date and minutes fields at the end of a workout no longer overlap',
+    ],
+  },
   {
     version: '0.14.0',
     date: 'Dec 2026',

@@ -469,7 +469,8 @@ export default function SuggestionsPage() {
           )}
 
           {mode === 'taste' && (
-            <TastePanel profile={profile} hobbies={entryHobbies.map((h) => h.id)} corrections={corrections ?? NO_CORRECTIONS} onCorrect={corrections ? correct : undefined}
+            <TastePanel profile={profile} hobbies={entryHobbies.map((h) => h.id)} only={category === 'all' ? null : category}
+              backlogHours={scoped.reduce((sum, e) => sum + (e.status === 'backlog' ? entryHours(e) : 0), 0)} corrections={corrections ?? NO_CORRECTIONS} onCorrect={corrections ? correct : undefined}
               missingData={missingData} enriching={enriching} onEnrich={runEnrich} />
           )}
         </>
