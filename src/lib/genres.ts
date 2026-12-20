@@ -16,7 +16,7 @@ const ALIASES: Record<string, string> = {
   'horror': 'horror',
   'paranormal': 'supernatural', 'supernatural': 'supernatural', 'urban fantasy': 'supernatural',
   'comedy': 'comedy', 'humorous': 'comedy', 'humor': 'comedy', 'humour': 'comedy',
-  'romance': 'romance',
+  'romance': 'romance', 'love': 'romance', 'dystopia': 'dystopian',
   'drama': 'drama',
   'war': 'war', 'military': 'war', 'warfare': 'war', 'war & politics': 'war',
   'history': 'history', 'historical': 'history', 'historical fiction': 'history',
@@ -37,12 +37,21 @@ const ALIASES: Record<string, string> = {
   'epic': 'epic', 'music': 'music', 'western': 'western', 'documentary': 'documentary',
 }
 
-// True of nearly everything, so they separate nothing in a taste.
-const IGNORED = new Set([
-  'fiction', 'nonfiction', 'non-fiction', 'general', 'literature', 'novel', 'books', 'audiobooks', 'ebook',
-  'indie', 'casual', 'misc', 'miscellaneous', 'other', 'english fiction', 'reading', 'tv', 'television',
-  'anthologies', 'short stories', 'genre fiction', 'tv movie', 'reality', 'talk', 'news', 'soap',
-])
+// Tags so common they separate nothing: nearly every film is a drama and
+// every game an adventure. They stay out of a taste so it leads with what is
+// distinctive about you.
+const IGNORED = new Set(['adventure', 'drama'])
+
+// OpenLibrary files subjects as "Fantasy fiction", "Thrillers", "Horror tales".
+const SUFFIX = /\s+(?:fiction|stories|tales|novels|books)$/
+
+function lookup(t: string): string | undefined {
+  if (ALIASES[t]) return ALIASES[t]
+  const bare = t.replace(SUFFIX, '')
+  if (ALIASES[bare]) return ALIASES[bare]
+  const single = bare.endsWith('ies') ? `${bare.slice(0, -3)}y` : bare.replace(/s$/, '')
+  return ALIASES[single]
+}
 
 const KNOWN = new Set(Object.values(ALIASES))
 
@@ -59,11 +68,12 @@ export function canonicalTags(...raw: unknown[]): string[] {
       for (const piece of p.split(/[,/|]/)) {
         const whole = piece.trim().toLowerCase()
         if (!whole || whole.length > 40) continue
-        if (ALIASES[whole]) { add(ALIASES[whole]); continue }
+        const direct = lookup(whole)
+        if (direct) { add(direct); continue }
         // "Science Fiction & Fantasy", "Action & Adventure": each half on its own.
         for (const half of whole.split(/\s*(?:&|\band\b)\s*/)) {
           const h = half.trim()
-          if (h) add(ALIASES[h] ?? h)
+          if (h) add(lookup(h) ?? h)
         }
       }
     }

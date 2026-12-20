@@ -102,7 +102,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
   const confirm = useConfirm()
   const [today] = useState(() => todayIso())
 
-  const [hours, setHours] = useState(() => (paceHours > 0 ? Math.round(paceHours * 2) / 2 : windowHours > 0 ? windowHours : 5))
+  const [hours, setHours] = useState(() => (paceHours > 0 ? Math.max(0.5, Math.round(paceHours * 2) / 2) : windowHours > 0 ? windowHours : 5))
   const [goal, setGoal] = useState(() => addDays(todayIso(), 90))
   const [mode, setMode] = useState<PlanMode>('balanced')
   const [left, setLeft] = useState<Set<string>>(new Set())
@@ -111,6 +111,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
   const [saved, setSaved] = useState<SavedPlan | null | undefined>(undefined)
   const [sessions, setSessions] = useState<SessionLogRow[]>([])
   const [editing, setEditing] = useState(false)
+  const [custom, setCustom] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -230,6 +231,20 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
 
   // ── The builder ────────────────────────────────────────────────────────────
   const dailyMinutes = Math.round((hours / 7) * 60)
+  const usual = Math.max(0.5, Math.round(paceHours * 2) / 2)
+  // With a slow pace several steps round to the same hours; keep one chip per value.
+  const steps = PACE_STEPS
+    .map((st) => ({ label: st.label, h: Math.max(0.5, Math.round(paceHours * st.share * 2) / 2) }))
+    .filter((st, i, all) => st.h !== usual ? all.findIndex((o) => o.h === st.h) === i : st.label === 'Same as usual')
+  const showInput = paceHours <= 0 || custom || !steps.some((st) => st.h === hours)
+  const hoursInput = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: paceHours > 0 ? 8 : 0 }}>
+      <input id="plan-hours" type="number" min={0.5} max={100} step={0.5} value={hours} aria-labelledby="plan-time"
+        onChange={(e) => setHours(Math.max(0.5, Math.min(100, Number(e.target.value) || 0.5)))}
+        className="input" style={{ width: 92 }} />
+      <span className="muted small">hours a week</span>
+    </div>
+  )
   return (
     <Panel accent={ACCENT} title="Plan to a Date"
       sub="Pick a date. The plan fills the time you usually have with what you already own, and shows the day each thing would be done."
@@ -243,23 +258,19 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
           {paceHours > 0 ? (
             <>
               <div className="chips" role="group" aria-labelledby="plan-time">
-                {PACE_STEPS.map((st) => {
-                  const h = Math.round(paceHours * st.share * 2) / 2
-                  return <Chip key={st.label} on={hours === h} onClick={() => setHours(h)}>{st.label}</Chip>
-                })}
+                {steps.map((st) => (
+                  <Chip key={st.label} on={!showInput && hours === st.h} onClick={() => { setCustom(false); setHours(st.h) }}>{st.label}</Chip>
+                ))}
+                <Chip on={showInput} onClick={() => setCustom(true)}>Custom</Chip>
               </div>
+              {showInput && hoursInput}
               <p style={hint}>
-                About {fmtHours(hours)} a week{hours !== Math.round(paceHours * 2) / 2 ? ` (you usually log ${fmtHours(paceHours)})` : ', what you have logged lately'}, so {dailyMinutes >= 60 ? fmtHours(hours / 7) : `${dailyMinutes} minutes`} a day on average.
+                About {fmtHours(hours)} a week{hours !== usual ? ` (you usually log ${fmtHours(paceHours)})` : ', what you have logged lately'}, so {dailyMinutes >= 60 ? fmtHours(hours / 7) : `${dailyMinutes} minutes`} a day on average.
               </p>
             </>
           ) : (
             <>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <input id="plan-hours" type="number" min={0.5} max={100} step={0.5} value={hours} aria-labelledby="plan-time"
-                  onChange={(e) => setHours(Math.max(0.5, Math.min(100, Number(e.target.value) || 0.5)))}
-                  className="input" style={{ width: 92 }} />
-                <span className="muted small">hours a week</span>
-              </div>
+              {hoursInput}
               <p style={hint}>Log a few sessions and the plan uses your real pace instead of a guess.</p>
             </>
           )}

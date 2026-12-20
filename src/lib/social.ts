@@ -39,7 +39,9 @@ export function tasteMatch(mine: Entry[], theirs: Entry[]): TasteMatch {
     inCommon++
     if (m.rating != null && t.rating != null) both.push({ theirs: t, mine: m })
   }
-  const favourites = both.sort((a, b) => (b.theirs.rating! - a.theirs.rating!) || (b.mine.rating! - a.mine.rating!)).slice(0, TOP_N)
+  // Ties on their rating break by title, never by yours: picking the ones you
+  // agree with would flatter the match.
+  const favourites = both.sort((a, b) => (b.theirs.rating! - a.theirs.rating!) || a.theirs.title.localeCompare(b.theirs.title)).slice(0, TOP_N)
   const gaps = favourites.map((f) => Math.abs(f.theirs.rating! - f.mine.rating!))
   const pct = gaps.length >= MIN_SHARED_RATINGS
     ? Math.max(0, Math.min(100, Math.round(100 - (gaps.reduce((a, b) => a + b, 0) / gaps.length) * 10)))

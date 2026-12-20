@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Sparkles, Compass, Loader2, CalendarClock, AlertTriangle, Target, Heart } from 'lucide-react'
@@ -9,9 +9,9 @@ import {
   normalizeBacklogPriorities, getTasteOverrides, setTasteOverrides, ENTRIES_CHANGED_EVENT, WINDOWS_CHANGED_EVENT, type SessionActivity,
 } from '@/lib/db'
 import { backfillTaste, needsTasteEnrichment } from '@/lib/entries'
-import { buildTasteProfile, entryHours, type TasteProfile } from '@/lib/taste'
+import { buildTasteProfile, entryHours, tagsOf, type TasteProfile } from '@/lib/taste'
 import {
-  buildBrief, discoverySlots, excludeOwned, fetchCandidates, pickNextUp, scoreCandidates,
+  buildBrief, discoverySlots, isAvoided, excludeOwned, fetchCandidates, pickNextUp, scoreCandidates,
   type Candidate, type DiscoveryPick, type NextUpPick,
 } from '@/lib/recommend'
 import {
@@ -97,9 +97,12 @@ export default function SuggestionsPage() {
     }
   }, [load])
 
-  useEffect(() => { getTasteOverrides().then(setCorrections).catch(() => {}) }, [])
+  // Discover results asked with the old taste are dropped once corrections arrive.
+  useEffect(() => { getTasteOverrides().then((c) => { setCorrections(c); fetchSeq.current++; setFinding(false); setCandidates(null) }).catch(() => {}) }, [])
   function correct(next: TasteCorrections) {
     setCorrections(next)
+    fetchSeq.current++
+    setFinding(false)
     setCandidates(null)
     setTasteOverrides(next).catch(() => toast.error('Could not save that correction. Try again.'))
   }
@@ -135,8 +138,8 @@ export default function SuggestionsPage() {
   const availableHours = chosen ? chosen.hoursLeft : manualHours
 
   const fits = useMemo(
-    () => fitsIn(entries.filter((e) => inScope(e.hobby_category)), availableHours).slice(0, 12),
-    [entries, inScope, availableHours]
+    () => fitsIn(entries.filter((e) => inScope(e.hobby_category) && !isAvoided(tagsOf(e), profile)), availableHours).slice(0, 12),
+    [entries, inScope, availableHours, profile]
   )
 
   const missingData = useMemo(() => entries.filter(needsTasteEnrichment).length, [entries])
@@ -206,7 +209,10 @@ export default function SuggestionsPage() {
     }
   }
 
+  // A fetch started with an older taste or filter is ignored when it lands.
+  const fetchSeq = useRef(0)
   const findCandidates = useCallback(async () => {
+    const mine = ++fetchSeq.current
     setFinding(true)
     try {
       const cats = (category === 'all' ? entryHobbies.map((h) => h.id) : [category])
@@ -232,10 +238,11 @@ export default function SuggestionsPage() {
         return
       }
       const res = await fetchCandidates(briefs)
+      if (mine !== fetchSeq.current) return
       setCandidates(excludeOwned(res.candidates, entries))
       setProblems(res.problems)
     } finally {
-      setFinding(false)
+      if (mine === fetchSeq.current) setFinding(false)
     }
   }, [category, entryHobbies, entries, profile])
 

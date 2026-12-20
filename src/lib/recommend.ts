@@ -57,6 +57,11 @@ const hrs = (h: number) => (h >= 10 ? `${Math.round(h)}h` : `${Math.round(h * 10
 
 // ── Genre fit ────────────────────────────────────────────────────────────────
 
+/** Carries a genre you marked Not for Me. */
+export function isAvoided(tags: string[], profile: TasteProfile): boolean {
+  return tags.some((t) => profile.avoided.includes(t))
+}
+
 function genreFit(tags: string[], taste: CategoryTaste | undefined): { score: number; reason: string | null } {
   if (!taste || tags.length === 0) return { score: 0.5, reason: null }
 
@@ -69,7 +74,7 @@ function genreFit(tags: string[], taste: CategoryTaste | undefined): { score: nu
   // love of one genre isn't diluted by three tags you've barely touched.
   const totalEv = hits.reduce((a, g) => a + g.evidence, 0)
   const signed = hits.reduce((a, g) => a + g.score * g.evidence, 0) / totalEv
-  const score = Math.max(0, Math.min(1, 0.5 + signed))
+  const score = Math.max(0, Math.min(1, 0.5 + signed / 2))
 
   const best = hits.reduce((a, b) => (b.score > a.score ? b : a))
   const worst = hits.reduce((a, b) => (b.score < a.score ? b : a))
@@ -178,7 +183,7 @@ export interface NextUpPick {
 const PRIORITY_WEIGHT = 0.35
 
 export function pickNextUp(entries: Entry[], profile: TasteProfile, limit = 6): NextUpPick[] {
-  const backlog = entries.filter((e) => e.status === 'backlog' && e.hobby_category !== 'fitness')
+  const backlog = entries.filter((e) => e.status === 'backlog' && e.hobby_category !== 'fitness' && !isAvoided(tagsOf(e), profile))
   if (backlog.length === 0) return []
 
   // Rank within each category, since priority numbers are per-category lists.
@@ -273,7 +278,7 @@ export function buildBrief(category: HobbyCategory, entries: Entry[], profile: T
   const taste = profile.byCategory[category]
 
   const include = taste ? taste.genres.filter((g) => g.score > 0.05 && g.evidence >= 1).slice(0, 4).map((g) => g.tag) : []
-  const avoid = taste ? taste.genres.filter((g) => g.score < -0.1 && g.evidence >= 1).slice(-4).map((g) => g.tag) : []
+  const avoid = [...new Set([...profile.avoided, ...(taste ? taste.genres.filter((g) => g.score < -0.1 && g.evidence >= 1).slice(-4).map((g) => g.tag) : [])])]
 
   // The longest bucket you still finish more than half the time, with a little
   // headroom. Null when there isn't enough evidence to draw a line.
@@ -372,6 +377,7 @@ export function excludeOwned(candidates: Candidate[], entries: Entry[]): Candida
 export function scoreCandidates(candidates: Candidate[], profile: TasteProfile, brief: DiscoveryBrief | null): DiscoveryPick[] {
   const avoid = new Set(brief?.avoidTags ?? [])
   return candidates
+    .filter((c) => !isAvoided(c.tags, profile))
     .map((c) => {
       const tags = c.tags.length ? c.tags : []
       const fit = fitFor({ category: c.category, hours: c.hours, tags, ongoing: !!c.ongoing, title: c.title }, profile)

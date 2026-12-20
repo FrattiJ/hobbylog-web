@@ -192,6 +192,8 @@ export interface TasteProfile {
   lengthSensitivity: number
   ratingBaseline: { mean: number; sd: number; count: number } | null
   totalEvidence: number
+  /** Genres you marked Not for Me: nothing carrying one is suggested. */
+  avoided: string[]
 }
 
 // ── Evidence weighting ───────────────────────────────────────────────────────
@@ -204,6 +206,8 @@ interface Evidence {
   weight: number
   finished: boolean
   abandoned: boolean
+  /** Finished or dropped in another hobby: counts as a verdict, not toward this hobby's tallies. */
+  crossDecided?: boolean
 }
 
 function ratingBaseline(entries: Entry[]): { mean: number; sd: number; count: number } | null {
@@ -293,15 +297,22 @@ function buildEvidence(entries: Entry[], activity: SessionActivity, base: Return
 
 // ── Genre affinity ───────────────────────────────────────────────────────────
 
+const MAX_DISLIKED_RATING = 5
+const MIN_REJECTIONS = 2
+
 function buildGenreAffinity(evidence: Evidence[]): GenreAffinity[] {
-  interface Acc { signed: number; evidence: number; liked: number; finished: number; abandoned: number; ratings: number[] }
+  interface Acc { signed: number; evidence: number; liked: number; decided: number; rejected: number; finished: number; abandoned: number; ratings: number[] }
   const acc = new Map<string, Acc>()
   for (const ev of evidence) {
     for (const tag of tagsOf(ev.entry)) {
-      const a = acc.get(tag) ?? { signed: 0, evidence: 0, liked: 0, finished: 0, abandoned: 0, ratings: [] }
+      const a = acc.get(tag) ?? { signed: 0, evidence: 0, liked: 0, decided: 0, rejected: 0, finished: 0, abandoned: 0, ratings: [] }
+      if (ev.finished || ev.abandoned || ev.crossDecided) a.decided++
+      if (ev.entry.status === 'dropped' || (ev.entry.rating != null && ev.entry.rating <= MAX_DISLIKED_RATING)) a.rejected++
       a.signed += ev.sentiment * ev.weight
       a.evidence += ev.weight
-      if (ev.sentiment > 0) a.liked += ev.sentiment * ev.weight
+      // Liking is absolute: a 7 is a good time even for someone who rates 8s.
+      const enjoyed = ev.entry.rating != null ? Math.max(0, Math.min(1, (ev.entry.rating - MAX_DISLIKED_RATING) / 5)) : Math.max(0, ev.sentiment)
+      a.liked += enjoyed * ev.weight
       if (ev.finished) a.finished++
       if (ev.abandoned) a.abandoned++
       if (ev.entry.rating != null) a.ratings.push(ev.entry.rating)
@@ -310,15 +321,18 @@ function buildGenreAffinity(evidence: Evidence[]): GenreAffinity[] {
   }
   // A taste is how much you enjoy a genre and how much of it you choose. Rating
   // alone is relative to your own average, so a genre half your library shares
-  // scored near zero; volume of things you liked puts it back on top. Only real
-  // drops make a genre one you avoid: an unstarted backlog is not a verdict.
+  // scored near zero; volume of things you liked puts it back on top.
   const maxLiked = Math.max(0, ...[...acc.values()].map((a) => a.liked))
   const scoreOf = (a: Acc) => {
     // Smoothing is what stops one lucky 10/10 from crowning a whole genre.
     const sentiment = a.signed / (a.evidence + GENRE_SMOOTHING)
-    if (sentiment < 0 && a.abandoned >= 2) return sentiment
+    // Sentiment is relative to your own average, so a 7 from someone who rates
+    // 8s reads as negative. Only an actual rejection (dropped, or rated 5 or
+    // under), repeated, turns a genre into one you avoid.
+    const turnedAway = a.rejected >= MIN_REJECTIONS && a.rejected * 3 >= a.decided
+    if (sentiment < 0 && turnedAway) return sentiment
     const volume = maxLiked > 0 ? a.liked / maxLiked : 0
-    return Math.max(0, Math.min(1, 0.6 * volume + 0.4 * sentiment))
+    return Math.max(0, Math.min(1, 0.6 * volume + 0.4 * Math.max(0, sentiment)))
   }
   return [...acc.entries()]
     .map(([tag, a]) => ({
@@ -380,7 +394,7 @@ function buildCategoryTaste(category: HobbyCategory, evidence: Evidence[]): Cate
   const mine = evidence.filter((ev) => ev.entry.hobby_category === category)
   const elsewhere = evidence
     .filter((ev) => ev.entry.hobby_category !== category)
-    .map((ev) => ({ ...ev, weight: ev.weight * CROSS_HOBBY_WEIGHT, finished: false, abandoned: false }))
+    .map((ev) => ({ ...ev, weight: ev.weight * CROSS_HOBBY_WEIGHT, finished: false, abandoned: false, crossDecided: ev.finished || ev.abandoned }))
   const decided = mine.filter((ev) => ev.finished || ev.abandoned)
   const finishedCount = decided.filter((ev) => ev.finished).length
   const overallFinishRate = decided.length > 0 ? finishedCount / decided.length : 0.5
@@ -549,5 +563,6 @@ export function buildTasteProfile(entries: Entry[], activity: SessionActivity, c
     lengthSensitivity: buildLengthSensitivity(relevant),
     ratingBaseline: base,
     totalEvidence: evidence.filter((ev) => ev.finished || ev.abandoned).length,
+    avoided: corrections?.avoid ?? [],
   }
 }
