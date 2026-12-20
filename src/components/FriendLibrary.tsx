@@ -128,7 +128,7 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
         <div>
           <dt>Taste match</dt>
           <dd>{match.pct != null ? `${match.pct}%` : 'Not yet'}</dd>
-          <span className="fig-note">{match.pct != null ? `From ${match.shared} titles you both rated` : `Needs 3 titles you both rated`}</span>
+          <span className="fig-note">{match.pct != null ? `On their top ${match.favourites.length} you've rated` : `Rate 3 of their favourites to see it`}</span>
         </div>
         {stat(entries.length, 'Tracked')}
         {stat(completed, 'Completed')}
@@ -136,6 +136,24 @@ export default function FriendLibrary({ friendId, username, avatarUrl, onBack, i
         {stat(backlog, 'Backlog')}
         {stat(commonCount, 'In common')}
       </dl>
+
+      {match.favourites.length > 0 && (
+        <section className="card" aria-labelledby="fav-title" style={{ marginBottom: 20 }}>
+          <div className="card-head">
+            <h2 id="fav-title" className="card-title">Their favourites you&apos;ve rated</h2>
+            <span className="muted small">Theirs · yours</span>
+          </div>
+          <ol className="fav-list">
+            {match.favourites.map(({ theirs: t, mine: m }) => (
+              <li key={t.id} className="fav-row">
+                <button type="button" className="fav-title" onClick={() => setSelected(t)}>{t.title}</button>
+                <span className="num fav-score">{t.rating}</span>
+                <span className={`num fav-score${Math.abs((t.rating ?? 0) - (m.rating ?? 0)) <= 1 ? ' agree' : ''}`}>{m.rating}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {lists.length > 0 && (
         <div style={{ marginBottom: 16 }}>

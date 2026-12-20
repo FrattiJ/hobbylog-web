@@ -717,3 +717,13 @@ body:has(.rest-timer) .toasts { bottom: calc(16px + 76px); }
   .settings-back { display: inline-flex; }
 }
 @media (max-width: 520px) { .profile-head { gap: 14px; } }
+
+/* A friend's favourites beside your own ratings. */
+.fav-list { margin: 0; padding: 0; list-style: none; counter-reset: fav; }
+.fav-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 44px 44px; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border-dim); counter-increment: fav; }
+.fav-row:last-child { border-bottom: none; }
+.fav-row::before { content: counter(fav); font-family: var(--font-mono); font-size: 13px; color: var(--text-dim); }
+.fav-title { min-width: 0; padding: 0; background: none; border: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--text-hi); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .fav-title:hover { text-decoration: underline; text-underline-offset: 3px; filter: none; } }
+.fav-score { text-align: right; font-size: 15px; color: var(--text-mid); }
+.fav-score.agree { color: var(--success); }
