@@ -1,4 +1,5 @@
 import type { Entry, HobbyCategory } from '@/types/database'
+import { canonicalTags } from './genres'
 import { reviewOf } from './review'
 import { calcHours } from './hours'
 import type { SessionActivity } from './db'
@@ -24,13 +25,6 @@ const GENRE_SMOOTHING = 2.5
 /** Below this much evidence in a category, say so rather than bluffing. */
 const MIN_CONFIDENT_SAMPLE = 8
 
-// Genre strings that are true of nearly everything and so separate nothing.
-const USELESS_GENRES = new Set([
-  'fiction', 'nonfiction', 'non-fiction', 'general', 'literature', 'novel',
-  'books', 'audiobooks', 'ebook', 'indie', 'adventure', 'drama', 'misc',
-  'miscellaneous', 'other', 'english fiction', 'reading', 'tv', 'television',
-])
-
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 const DAY = 86_400_000
@@ -49,24 +43,12 @@ function median(xs: number[]): number | null {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2
 }
 
-/** Split a metadata genre/theme string into clean, comparable tags. */
-export function parseTags(...raw: unknown[]): string[] {
-  const out: string[] = []
-  for (const r of raw) {
-    if (typeof r !== 'string') continue
-    for (const part of r.split(/[,/|]/)) {
-      const tag = part.trim().toLowerCase()
-      if (!tag || tag.length > 32) continue
-      if (USELESS_GENRES.has(tag)) continue
-      if (!out.includes(tag)) out.push(tag)
-    }
-  }
-  return out
-}
+/** Genre and theme strings from any catalog, as canonical tags (lib/genres). */
+export const parseTags = canonicalTags
 
 /** Tags for one entry — genres plus IGDB themes, which carry the commitment shape. */
 export function tagsOf(e: Pick<Entry, 'metadata'>): string[] {
-  return parseTags(e.metadata?.genres, e.metadata?.themes)
+  return canonicalTags(e.metadata?.genres, e.metadata?.themes)
 }
 
 /**
@@ -312,24 +294,36 @@ function buildEvidence(entries: Entry[], activity: SessionActivity, base: Return
 // ── Genre affinity ───────────────────────────────────────────────────────────
 
 function buildGenreAffinity(evidence: Evidence[]): GenreAffinity[] {
-  interface Acc { signed: number; evidence: number; finished: number; abandoned: number; ratings: number[] }
+  interface Acc { signed: number; evidence: number; liked: number; finished: number; abandoned: number; ratings: number[] }
   const acc = new Map<string, Acc>()
   for (const ev of evidence) {
     for (const tag of tagsOf(ev.entry)) {
-      const a = acc.get(tag) ?? { signed: 0, evidence: 0, finished: 0, abandoned: 0, ratings: [] }
+      const a = acc.get(tag) ?? { signed: 0, evidence: 0, liked: 0, finished: 0, abandoned: 0, ratings: [] }
       a.signed += ev.sentiment * ev.weight
       a.evidence += ev.weight
+      if (ev.sentiment > 0) a.liked += ev.sentiment * ev.weight
       if (ev.finished) a.finished++
       if (ev.abandoned) a.abandoned++
       if (ev.entry.rating != null) a.ratings.push(ev.entry.rating)
       acc.set(tag, a)
     }
   }
+  // A taste is how much you enjoy a genre and how much of it you choose. Rating
+  // alone is relative to your own average, so a genre half your library shares
+  // scored near zero; volume of things you liked puts it back on top. Only real
+  // drops make a genre one you avoid: an unstarted backlog is not a verdict.
+  const maxLiked = Math.max(0, ...[...acc.values()].map((a) => a.liked))
+  const scoreOf = (a: Acc) => {
+    // Smoothing is what stops one lucky 10/10 from crowning a whole genre.
+    const sentiment = a.signed / (a.evidence + GENRE_SMOOTHING)
+    if (sentiment < 0 && a.abandoned >= 2) return sentiment
+    const volume = maxLiked > 0 ? a.liked / maxLiked : 0
+    return Math.max(0, Math.min(1, 0.6 * volume + 0.4 * sentiment))
+  }
   return [...acc.entries()]
     .map(([tag, a]) => ({
       tag,
-      // Smoothing is what stops one lucky 10/10 from crowning a whole genre.
-      score: a.signed / (a.evidence + GENRE_SMOOTHING),
+      score: scoreOf(a),
       evidence: Math.round(a.evidence * 100) / 100,
       finished: a.finished,
       abandoned: a.abandoned,
@@ -376,8 +370,17 @@ export function bucketFor(buckets: LengthBucket[], hours: number): LengthBucket 
 
 // ── Per-category profile ─────────────────────────────────────────────────────
 
+// Taste in genre crosses hobbies: liking sci-fi books says something about
+// sci-fi games. Every other hobby's evidence counts toward a hobby's genres at
+// this weight, so its own history still leads and an empty shelf still has a
+// taste to ask with.
+const CROSS_HOBBY_WEIGHT = 0.5
+
 function buildCategoryTaste(category: HobbyCategory, evidence: Evidence[]): CategoryTaste {
   const mine = evidence.filter((ev) => ev.entry.hobby_category === category)
+  const elsewhere = evidence
+    .filter((ev) => ev.entry.hobby_category !== category)
+    .map((ev) => ({ ...ev, weight: ev.weight * CROSS_HOBBY_WEIGHT, finished: false, abandoned: false }))
   const decided = mine.filter((ev) => ev.finished || ev.abandoned)
   const finishedCount = decided.filter((ev) => ev.finished).length
   const overallFinishRate = decided.length > 0 ? finishedCount / decided.length : 0.5
@@ -397,7 +400,7 @@ function buildCategoryTaste(category: HobbyCategory, evidence: Evidence[]): Cate
 
   return {
     category,
-    genres: buildGenreAffinity(mine),
+    genres: buildGenreAffinity([...mine, ...elsewhere]),
     buckets: buildBuckets(mine, overallFinishRate),
     overallFinishRate,
     medianFinishedHours: median(finishedHours),

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requireUser } from '@/lib/serverAuth'
 import { tmdbGenreMap, tmdbGenreIds, tvEpisodeRuntime } from '@/lib/tmdb'
 import { igdbConfigured, igdbQuery, igdbTagIds, igdbTimeToBeat } from '@/lib/igdb'
+import { catalogGenres } from '@/lib/genres'
 import { catalogHours } from '@/lib/hours'
 
 // Candidate discovery for the suggestion engine. The browser works out WHAT to
@@ -150,7 +151,7 @@ async function discoverGames(brief: Brief, ctx: Ctx): Promise<CandidateRow[]> {
   // error sat inside a silent catch. A stray DLC entry is a far cheaper problem
   // than a filter that quietly matches nothing.
   try {
-    const { genres, themes, unknown } = await igdbTagIds(brief.includeTags ?? [])
+    const { genres, themes, unknown } = await igdbTagIds(catalogGenres(brief.includeTags ?? [], 'igdb'))
     if (genres.length === 0 && themes.length === 0) {
       if ((brief.includeTags ?? []).length > 0) note(ctx, 'igdb genre sweep skipped', `no IGDB genre or theme matches [${unknown.join(', ')}]`)
     } else {
@@ -193,7 +194,7 @@ async function discoverTmdb(brief: Brief, ctx: Ctx): Promise<CandidateRow[]> {
   }))
 
   // Then a quality-filtered discover sweep over your strongest genres.
-  const ids = await tmdbGenreIds(type, brief.includeTags ?? [])
+  const ids = await tmdbGenreIds(type, catalogGenres(brief.includeTags ?? [], type === 'movie' ? 'tmdb-movie' : 'tmdb-tv'))
   if (ids.length > 0) {
     const params: Record<string, string | number> = {
       with_genres: ids.join('|'),
@@ -337,9 +338,7 @@ async function discoverManga(brief: Brief, ctx: Ctx): Promise<CandidateRow[]> {
     }
   }))
 
-  // AniList takes genre names directly, so the brief's tags go straight through
-  // (filtered to the ones it recognises by simply letting unknowns return nothing).
-  const genres = (brief.includeTags ?? []).map((t) => t.replace(/\b\w/g, (c) => c.toUpperCase()))
+  const genres = catalogGenres(brief.includeTags ?? [], 'anilist')
   if (genres.length > 0) {
     const d = await anilist<{ Page?: { media?: AniMedia[] } }>(
       `query($g:[String]){Page(perPage:20){media(type:MANGA,genre_in:$g,sort:SCORE_DESC,isAdult:false,averageScore_greater:70){${ANILIST_MEDIA}}}}`,
@@ -353,7 +352,7 @@ async function discoverManga(brief: Brief, ctx: Ctx): Promise<CandidateRow[]> {
 // ── Prose books (OpenLibrary) ────────────────────────────────────────────────
 
 async function discoverBooks(brief: Brief, ctx: Ctx): Promise<CandidateRow[]> {
-  const subjects = (brief.includeTags ?? []).slice(0, 3)
+  const subjects = catalogGenres(brief.includeTags ?? [], 'openlibrary').slice(0, 3)
   if (subjects.length === 0) return []
   const out: CandidateRow[] = []
   // OpenLibrary has no "similar to" endpoint, so subject browse sorted by rating

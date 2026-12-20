@@ -284,6 +284,10 @@ export function buildBrief(category: HobbyCategory, entries: Entry[], profile: T
     maxHours = Number.isFinite(top.max) ? Math.round(top.max * 1.25) : null
   } else if (taste && taste.longestFinishedHours != null && taste.sample >= 4) {
     maxHours = Math.round(taste.longestFinishedHours * 1.25)
+  } else if (profile.pace.hoursPerWeek > 0) {
+    // Too little of its own to draw a line: about a season of your own hours,
+    // so a 300-hour game is not offered to someone who logs 10 a week.
+    maxHours = Math.round(profile.pace.hoursPerWeek * BORROWED_WEEKS)
   }
 
   // Seed from your best-loved finished titles — "more like this" beats genre
@@ -324,6 +328,15 @@ export function buildBrief(category: HobbyCategory, entries: Entry[], profile: T
       ? Math.round(profile.pace.hoursPerWeek * BORROWED_WEEKS)
       : null
     return { category, includeTags: borrowed, avoidTags: avoid, maxHours: seasonOfAttention, seeds, borrowedFrom }
+  }
+
+  // Nothing of its own finished or dropped yet: the genres above come from
+  // your other hobbies (lib/taste blends them in), so say where from and bound
+  // length by your own throughput.
+  if (taste && taste.sample === 0) {
+    const borrowedFrom = (Object.keys(profile.byCategory) as HobbyCategory[])
+      .filter((c) => c !== category && (profile.byCategory[c]?.sample ?? 0) > 0)
+    return { category, includeTags: include, avoidTags: avoid, maxHours, seeds, borrowedFrom }
   }
 
   return { category, includeTags: include, avoidTags: avoid, maxHours, seeds }
