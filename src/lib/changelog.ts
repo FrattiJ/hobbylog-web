@@ -1,6 +1,6 @@
 // Bump APP_VERSION and add an entry when shipping tester-visible changes — the
 // "What's New" popup fires for anyone whose last-seen version is older.
-export const APP_VERSION = '0.13.0'
+export const APP_VERSION = '0.14.0'
 
 // A release's headline changes, walked through one at a time before the full
 // list. Each step pairs a short claim with a miniature of the page it is about;
@@ -14,6 +14,17 @@ export interface Tour { steps: TourStep[]; cta: { label: string; href: string } 
 export interface ChangelogEntry { version: string; date: string; items: string[]; tour?: Tour }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.14.0',
+    date: 'Dec 2026',
+    items: [
+      'Friends has a feed of what your friends finish, with their reviews and ratings. Find people with your invite link, by typing 3 or more letters of a name, or from friends of your friends',
+      'Taste match is measured on a friend\'s 10 highest-rated titles that you have rated too, and their profile lists those 10 with your rating beside each',
+      'Fitness starts with one Start Workout button. Tick a set to log it (an empty row takes last time\'s numbers), a rest timer starts, and a beaten personal record gets called out. The streak now counts weeks you hit your workout target, so rest days never break it',
+      'What Next learns from everything you read, watch and play, so games get suggested from your books, shows and anime. Your Taste shows what it thinks you love and avoid, and Wrong or Not for Me corrects it',
+      'Plan starts from the hours you actually log each week; say whether the coming weeks look lighter or busier. Finish or Drop is gone, and Profile and Settings are now two pages, with Settings in sections',
+    ],
+  },
   {
     version: '0.13.0',
     date: 'Dec 2026',
