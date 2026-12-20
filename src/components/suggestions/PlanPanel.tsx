@@ -240,7 +240,7 @@ export default function PlanPanel({ entries, rank, paceHours, windowHours }: {
   const hoursInput = (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: paceHours > 0 ? 8 : 0 }}>
       <input id="plan-hours" type="number" min={0.5} max={100} step={0.5} value={hours} aria-labelledby="plan-time"
-        onChange={(e) => setHours(Math.max(0.5, Math.min(100, Number(e.target.value) || 0.5)))}
+        onChange={(e) => { setCustom(true); setHours(Math.max(0.5, Math.min(100, Number(e.target.value) || 0.5))) }}
         className="input" style={{ width: 92 }} />
       <span className="muted small">hours a week</span>
     </div>

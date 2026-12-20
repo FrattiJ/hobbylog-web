@@ -831,7 +831,8 @@ export interface TasteOverrides { avoid: string[]; neutral: string[] }
 
 export async function getTasteOverrides(): Promise<TasteOverrides> {
   const userId = await currentUserId()
-  const { data } = await supabase.from('web_profile').select('taste_overrides').eq('user_id', userId).maybeSingle()
+  const { data, error } = await supabase.from('web_profile').select('taste_overrides').eq('user_id', userId).maybeSingle()
+  if (error) throw error
   const raw = (data?.taste_overrides ?? {}) as Partial<TasteOverrides>
   const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
   return { avoid: list(raw.avoid), neutral: list(raw.neutral) }

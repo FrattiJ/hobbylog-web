@@ -15,7 +15,8 @@ export default function TastePanel({ profile, hobbies, corrections, onCorrect, m
   profile: TasteProfile
   hobbies: HobbyCategory[]
   corrections: TasteCorrections
-  onCorrect: (next: TasteCorrections) => void
+  /** Missing until saved corrections load. */
+  onCorrect?: (next: TasteCorrections) => void
   missingData: number
   enriching: { done: number; total: number } | null
   onEnrich: () => void
@@ -23,9 +24,9 @@ export default function TastePanel({ profile, hobbies, corrections, onCorrect, m
   const loves = profile.crossGenres.filter((g) => g.score >= LOVE && !corrections.neutral.includes(g.tag)).slice(0, 8)
   const avoids = profile.crossGenres.filter((g) => g.score < 0)
   const without = (list: string[], tag: string) => list.filter((t) => t !== tag)
-  const notForMe = (tag: string) => onCorrect({ avoid: [...without(corrections.avoid, tag), tag], neutral: without(corrections.neutral, tag) })
-  const wrong = (tag: string) => onCorrect({ avoid: without(corrections.avoid, tag), neutral: [...without(corrections.neutral, tag), tag] })
-  const undo = (tag: string) => onCorrect({ avoid: without(corrections.avoid, tag), neutral: without(corrections.neutral, tag) })
+  const notForMe = (tag: string) => onCorrect?.({ avoid: [...without(corrections.avoid, tag), tag], neutral: without(corrections.neutral, tag) })
+  const wrong = (tag: string) => onCorrect?.({ avoid: without(corrections.avoid, tag), neutral: [...without(corrections.neutral, tag), tag] })
+  const undo = (tag: string) => onCorrect?.({ avoid: without(corrections.avoid, tag), neutral: without(corrections.neutral, tag) })
   const corrected = [...corrections.avoid.map((t) => ({ t, kind: 'Not for me' })), ...corrections.neutral.map((t) => ({ t, kind: 'Ignored' }))]
 
   return (
@@ -56,8 +57,8 @@ export default function TastePanel({ profile, hobbies, corrections, onCorrect, m
                 <span className="taste-bar" aria-hidden="true"><span style={{ width: `${Math.round(g.score * 100)}%` }} /></span>
                 <span className="taste-why">{g.finished} finished{g.avgRating != null ? ` · avg ${g.avgRating.toFixed(1)}` : ''}</span>
                 <span className="taste-actions">
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => wrong(g.tag)} title="Take this out of the model">Wrong</button>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => notForMe(g.tag)} title="Never suggest this genre">Not for Me</button>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={!onCorrect} onClick={() => wrong(g.tag)} title="Take this out of the model">Wrong</button>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={!onCorrect} onClick={() => notForMe(g.tag)} title="Never suggest this genre">Not for Me</button>
                 </span>
               </li>
             ))}
@@ -74,7 +75,7 @@ export default function TastePanel({ profile, hobbies, corrections, onCorrect, m
               <li key={g.tag} className="taste-row">
                 <span className="taste-tag">{titleCase(g.tag)}</span>
                 <span className="taste-why">{corrections.avoid.includes(g.tag) ? 'You said not for you' : `${g.abandoned} dropped`}</span>
-                <span className="taste-actions"><button type="button" className="btn btn-ghost btn-sm" onClick={() => wrong(g.tag)}>Actually Fine</button></span>
+                <span className="taste-actions"><button type="button" className="btn btn-ghost btn-sm" disabled={!onCorrect} onClick={() => wrong(g.tag)}>Actually Fine</button></span>
               </li>
             ))}
           </ul>
@@ -109,7 +110,7 @@ export default function TastePanel({ profile, hobbies, corrections, onCorrect, m
               <li key={t} className="taste-row">
                 <span className="taste-tag">{titleCase(t)}</span>
                 <span className="taste-why">{kind}</span>
-                <span className="taste-actions"><button type="button" className="btn btn-ghost btn-sm" onClick={() => undo(t)}>Undo</button></span>
+                <span className="taste-actions"><button type="button" className="btn btn-ghost btn-sm" disabled={!onCorrect} onClick={() => undo(t)}>Undo</button></span>
               </li>
             ))}
           </ul>

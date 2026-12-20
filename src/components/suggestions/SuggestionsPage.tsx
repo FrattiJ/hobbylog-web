@@ -49,6 +49,8 @@ function listCats(cats: HobbyCategory[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
+const NO_CORRECTIONS: TasteCorrections = { avoid: [], neutral: [] }
+
 export default function SuggestionsPage() {
   const router = useRouter()
   const { enabledHobbies } = useHobbies()
@@ -58,7 +60,9 @@ export default function SuggestionsPage() {
   const [activity, setActivity] = useState<SessionActivity>({ byEntry: new Map(), log: [] })
   const [windows, setWindows] = useState<TimeWindow[]>([])
   const [loading, setLoading] = useState(true)
-  const [corrections, setCorrections] = useState<TasteCorrections>({ avoid: [], neutral: [] })
+  // Null until the saved corrections load: correcting before then would save over them.
+  const [corrections, setCorrections] = useState<TasteCorrections | null>(null)
+  const saveChain = useRef<Promise<void>>(Promise.resolve())
   // Which list, and which hobby it is narrowed to, are part of the URL.
   const [mode, setMode] = useState<Mode>(() => readParamOneOf('tab', MODES.map((m) => m.id)) ?? 'next')
   const [category, setCategory] = useState<HobbyCategory | 'all'>(() => readParamOneOf('hobby', HOBBIES.map((h) => h.id)) ?? 'all')
@@ -97,16 +101,22 @@ export default function SuggestionsPage() {
     }
   }, [load])
 
-  useEffect(() => { getTasteOverrides().then((c) => { setCorrections(c); fetchSeq.current++; setFinding(false); setCandidates(null) }).catch(() => {}) }, [])
-  function correct(next: TasteCorrections) {
+  function applyCorrections(next: TasteCorrections) {
     setCorrections(next)
     fetchSeq.current++
     setFinding(false)
     setCandidates(null)
-    setTasteOverrides(next).catch(() => toast.error('Could not save that correction. Try again.'))
+  }
+  useEffect(() => {
+    getTasteOverrides().then(applyCorrections).catch(() => toast.error('Could not load your taste corrections. Reload to change them.'))
+  }, [])
+  function correct(next: TasteCorrections) {
+    applyCorrections(next)
+    // One save at a time, in click order, so a quick Undo cannot land first.
+    saveChain.current = saveChain.current.then(() => setTasteOverrides(next)).catch(() => { toast.error('Could not save that correction. Try again.') })
   }
 
-  const profile: TasteProfile = useMemo(() => buildTasteProfile(entries, activity, corrections), [entries, activity, corrections])
+  const profile: TasteProfile = useMemo(() => buildTasteProfile(entries, activity, corrections ?? undefined), [entries, activity, corrections])
 
   const entryHobbies = enabledHobbies.filter((h) => !h.customSection)
   const inScope = useCallback(
@@ -137,7 +147,7 @@ export default function SuggestionsPage() {
   const availableHours = chosen ? chosen.hoursLeft : manualHours
 
   const fits = useMemo(
-    () => fitsIn(entries.filter((e) => inScope(e.hobby_category) && !isAvoided(tagsOf(e), profile)), availableHours).slice(0, 12),
+    () => fitsIn(entries.filter((e) => inScope(e.hobby_category) && !(e.status === 'backlog' && isAvoided(tagsOf(e), profile))), availableHours).slice(0, 12),
     [entries, inScope, availableHours, profile]
   )
 
@@ -459,7 +469,7 @@ export default function SuggestionsPage() {
           )}
 
           {mode === 'taste' && (
-            <TastePanel profile={profile} hobbies={entryHobbies.map((h) => h.id)} corrections={corrections} onCorrect={correct}
+            <TastePanel profile={profile} hobbies={entryHobbies.map((h) => h.id)} corrections={corrections ?? NO_CORRECTIONS} onCorrect={corrections ? correct : undefined}
               missingData={missingData} enriching={enriching} onEnrich={runEnrich} />
           )}
         </>

@@ -206,8 +206,8 @@ interface Evidence {
   weight: number
   finished: boolean
   abandoned: boolean
-  /** Finished or dropped in another hobby: counts as a verdict, not toward this hobby's tallies. */
-  crossDecided?: boolean
+  /** From another hobby: shapes the score, but never this hobby's counts or average. */
+  fromOtherHobby?: boolean
 }
 
 function ratingBaseline(entries: Entry[]): { mean: number; sd: number; count: number } | null {
@@ -306,16 +306,18 @@ function buildGenreAffinity(evidence: Evidence[]): GenreAffinity[] {
   for (const ev of evidence) {
     for (const tag of tagsOf(ev.entry)) {
       const a = acc.get(tag) ?? { signed: 0, evidence: 0, liked: 0, decided: 0, rejected: 0, finished: 0, abandoned: 0, ratings: [] }
-      if (ev.finished || ev.abandoned || ev.crossDecided) a.decided++
+      if (ev.finished || ev.abandoned) a.decided++
       if (ev.entry.status === 'dropped' || (ev.entry.rating != null && ev.entry.rating <= MAX_DISLIKED_RATING)) a.rejected++
       a.signed += ev.sentiment * ev.weight
       a.evidence += ev.weight
       // Liking is absolute: a 7 is a good time even for someone who rates 8s.
       const enjoyed = ev.entry.rating != null ? Math.max(0, Math.min(1, (ev.entry.rating - MAX_DISLIKED_RATING) / 5)) : Math.max(0, ev.sentiment)
       a.liked += enjoyed * ev.weight
-      if (ev.finished) a.finished++
-      if (ev.abandoned) a.abandoned++
-      if (ev.entry.rating != null) a.ratings.push(ev.entry.rating)
+      if (!ev.fromOtherHobby) {
+        if (ev.finished) a.finished++
+        if (ev.abandoned) a.abandoned++
+        if (ev.entry.rating != null) a.ratings.push(ev.entry.rating)
+      }
       acc.set(tag, a)
     }
   }
@@ -392,7 +394,7 @@ function buildCategoryTaste(category: HobbyCategory, evidence: Evidence[]): Cate
   const mine = evidence.filter((ev) => ev.entry.hobby_category === category)
   const elsewhere = evidence
     .filter((ev) => ev.entry.hobby_category !== category)
-    .map((ev) => ({ ...ev, weight: ev.weight * CROSS_HOBBY_WEIGHT, finished: false, abandoned: false, crossDecided: ev.finished || ev.abandoned }))
+    .map((ev) => ({ ...ev, weight: ev.weight * CROSS_HOBBY_WEIGHT, fromOtherHobby: true }))
   const decided = mine.filter((ev) => ev.finished || ev.abandoned)
   const finishedCount = decided.filter((ev) => ev.finished).length
   const overallFinishRate = decided.length > 0 ? finishedCount / decided.length : 0.5

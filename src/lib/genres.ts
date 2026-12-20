@@ -35,6 +35,13 @@ const ALIASES: Record<string, string> = {
   'post-apocalyptic': 'post-apocalyptic', 'dystopian': 'dystopian', 'cyberpunk': 'cyberpunk',
   'superhero': 'superhero', 'superheroes': 'superhero', 'mecha': 'mecha', 'slice of life': 'slice of life',
   'epic': 'epic', 'music': 'music', 'western': 'western', 'documentary': 'documentary',
+  'point-and-click': 'point-and-click', 'visual novel': 'visual novel', 'indie': 'indie',
+  'card & board game': 'card game', 'card game': 'card game', 'board game': 'card game',
+  'moba': 'moba', 'quiz/trivia': 'quiz', 'trivia': 'quiz', 'pinball': 'action',
+  'ecchi': 'ecchi', 'mahou shoujo': 'magical girl', 'magical girl': 'magical girl',
+  'educational': 'educational', 'kids & family': 'family', 'reality': 'reality', 'talk': 'talk', 'soap': 'soap',
+  'tv movie': 'tv movie', 'news': 'news', 'biography': 'biography', 'memoir': 'biography',
+  'self-help': 'self-help', 'cooking': 'cooking', 'poetry': 'poetry', 'philosophy': 'philosophy',
 }
 
 // Tags so common they separate nothing: nearly every film is a drama and
