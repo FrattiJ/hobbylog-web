@@ -15,6 +15,7 @@ import WeighInCard from './WeighIn'
 import SwapExercise from './SwapExercise'
 import { SessionMusclesPanel, type SessionWork } from './MuscleMap'
 import RestTimer, { useRestTimer } from './RestTimer'
+import { useToday } from './useToday'
 import { fmtDuration } from '@/lib/fitness/calc'
 
 interface DraftExercise {
@@ -51,6 +52,8 @@ interface StoredDraft {
   routineId: string | null
   routineName: string | null
   date: string
+  /** The date was chosen by hand, so it holds whatever day it is now. */
+  datePicked?: boolean
   duration: string
   notes: string
   /** When the session began, for the clock in the session bar. */
@@ -66,7 +69,10 @@ export default function TodayTab() {
 
   const [routineId, setRoutineId] = useState<string | null>(null)
   const [routineName, setRoutineName] = useState<string | null>(null)
-  const [date, setDate] = useState(() => isoDay(new Date()))
+  const today = useToday()
+  const [pickedDate, setPickedDate] = useState<string | null>(null)
+  // The day the first set went in: a session finished after midnight keeps it.
+  const [loggedOn, setLoggedOn] = useState<string | null>(null)
   const [duration, setDuration] = useState('')
   const [notes, setNotes] = useState('')
   const [draft, setDraft] = useState<DraftExercise[]>([])
@@ -79,10 +85,26 @@ export default function TodayTab() {
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const rest = useRestTimer()
-  // Auto-load runs at most once per mount, so finishing a workout (which clears
+  // Auto-load runs at most once a day, so finishing a workout (which clears
   // the draft) doesn't immediately repopulate the form underneath you.
-  const autoLoaded = useRef(false)
+  const autoLoadedOn = useRef<string | null>(null)
   const todayDow = new Date().getDay()
+
+  const loggedSets = draft.flatMap((d) => d.sets.filter(draftHasData).map((s) => ({ d, s })))
+  const hasLogged = loggedSets.length > 0
+  const date = pickedDate ?? (hasLogged ? loggedOn : null) ?? today
+  useEffect(() => {
+    if (hasLogged) setLoggedOn((d) => d ?? isoDay(new Date()))
+    // Only a new day clears these, so retyping the one set keeps the clock.
+    else if (loggedOn && loggedOn !== today) { setLoggedOn(null); setStartedAt(null) }
+  }, [hasLogged, loggedOn, today])
+
+  // The scheduled routine exactly as it loaded. Every edit makes a new array, so
+  // while the draft is still this one there is nothing of yours in it.
+  const autoDraft = useRef<DraftExercise[] | null>(null)
+  const untouched = draft === autoDraft.current && !pickedDate && !notes && !duration
+  const draftNow = useRef(draft)
+  useEffect(() => { draftNow.current = draft }, [draft])
 
   // Pull the history for a whole list of exercises at once, so the grid can show
   // ghosts and PR badges.
@@ -123,6 +145,15 @@ export default function TodayTab() {
     })
   }, [])
 
+  // For exercises already on screen: add last time's numbers when they land.
+  const fillHistory = useCallback(async (list: Parameters<typeof hydrateAll>[0]) => {
+    const full = new Map((await hydrateAll(list)).map((d) => [d.exercise.id, d]))
+    setDraft((prev) => prev.map((d) => {
+      const h = full.get(d.exercise.id)
+      return h ? { ...d, lastSets: h.lastSets, records: h.records, lastNote: h.lastNote } : d
+    }))
+  }, [hydrateAll])
+
   useEffect(() => {
     Promise.all([listRoutines(), listExercises()])
       .then(([r, e]) => { setRoutines(r); setAllExercises(e) })
@@ -146,58 +177,71 @@ export default function TodayTab() {
     // tab, or a home-screen copy that has not reloaded), so a field may be
     // missing. Fall back to defaults rather than restoring undefined, which
     // would crash the first .trim() on save.
-    setRoutineId(stored.routineId ?? null)
-    setRoutineName(stored.routineName ?? null)
-    setDate(stored.date || isoDay(new Date()))
-    setDuration(stored.duration ?? '')
-    setNotes(stored.notes ?? '')
-    setStartedAt(stored.startedAt ?? null)
-    hydrateAll(found.map((d) => ({
+    const session = found.map((d) => ({
       exercise: byId.get(d.exerciseId)!,
       targets: d.targets ?? null,
       sets: d.sets?.length ? d.sets.map((x) => ({ ...emptySet(), ...x })) : [emptySet()],
       note: d.note ?? '',
       swappedFrom: (d.swappedFromId && byId.get(d.swappedFromId)) || null,
-    }))).then(setDraft).catch(() => {})
-  }, [restored, loading, allExercises, hydrateAll])
+    }))
+    const logged = session.some((d) => d.sets.some(draftHasData))
+    // Before 0.14.2 (no datePicked) an untouched scheduled routine was stored too.
+    if (stored.datePicked === undefined && !logged && !stored.notes && !stored.duration && stored.date !== today) return
+    setRoutineId(stored.routineId ?? null)
+    setRoutineName(stored.routineName ?? null)
+    setPickedDate(stored.datePicked ? stored.date : null)
+    setLoggedOn(logged ? stored.date : null)
+    setDuration(stored.duration ?? '')
+    setNotes(stored.notes ?? '')
+    setStartedAt((logged && stored.startedAt) || null)
+    setDraft(session.map((d) => ({ ...d, lastSets: [], records: [], lastNote: null })))
+    fillHistory(session).catch(() => {})
+  }, [restored, loading, allExercises, fillHistory, today])
 
-  // Persist on every change; clear it once the workout is saved.
+  // Persist on every change; clear it once the workout is saved. An untouched
+  // scheduled routine is not kept: the next visit loads that day's own.
   useEffect(() => {
     if (!restored) return
-    if (draft.length === 0) { localStorage.removeItem(DRAFT_KEY); return }
+    if (draft.length === 0 || untouched) { localStorage.removeItem(DRAFT_KEY); return }
     const stored: StoredDraft = {
-      routineId, routineName, date, duration, notes, startedAt,
+      routineId, routineName, date, datePicked: pickedDate != null, duration, notes, startedAt,
       exercises: draft.map((d) => ({
         exerciseId: d.exercise.id, sets: d.sets, note: d.note, targets: d.targets,
         swappedFromId: d.swappedFrom?.id ?? null,
       })),
     }
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(stored)) } catch { /* quota — not worth failing over */ }
-  }, [draft, routineId, routineName, date, duration, notes, startedAt, restored])
+  }, [draft, untouched, routineId, routineName, date, pickedDate, duration, notes, startedAt, restored])
 
   useEffect(() => {
-    if (!restored || loading || autoLoaded.current) return
-    autoLoaded.current = true
-    if (draft.length > 0) return // a restored session wins over the schedule
+    if (!restored || loading || autoLoadedOn.current === today) return
+    autoLoadedOn.current = today
+    if (draft.length > 0 && !untouched) return // a session of yours wins over the schedule
+    if (draft.length > 0) reset() // an earlier day's routine, never started
     // Only auto-load an unambiguous day. With two routines on the same weekday
     // (home gym vs school gym) picking one for you would be a coin flip.
     getRoutinesForDay(todayDow)
-      .then((rs) => { if (rs.length === 1) loadRoutine(rs[0].id) })
+      .then((rs) => { if (rs.length === 1) loadRoutine(rs[0].id, true) })
       .catch(() => {})
-    // loadRoutine is stable enough here: it only reads setState setters.
+    // loadRoutine is stable enough here: it only reads refs and setState setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restored, loading, todayDow])
+  }, [restored, loading, today])
 
-  async function loadRoutine(id: string) {
+  async function loadRoutine(id: string, auto = false) {
     const r = await getRoutine(id)
     if (!r) return
+    const exercises = await hydrateAll(r.exercises.map((re) => ({
+      exercise: re.exercise,
+      targets: { sets: re.target_sets, reps: re.target_reps, seconds: re.target_seconds },
+    })))
+    if (auto) {
+      if (draftNow.current.length > 0) return // you started something while this loaded
+      autoDraft.current = exercises
+    }
     setRecap(null)
     setRoutineId(r.id)
     setRoutineName(r.name)
-    setDraft(await hydrateAll(r.exercises.map((re) => ({
-      exercise: re.exercise,
-      targets: { sets: re.target_sets, reps: re.target_reps, seconds: re.target_seconds },
-    }))))
+    setDraft(exercises)
   }
 
   async function addExercise(e: Exercise) {
@@ -210,10 +254,7 @@ export default function TodayTab() {
       exercise: e, sets: [emptySet(), emptySet(), emptySet()],
       lastSets: [], records: [], targets: null, note: '', lastNote: null, swappedFrom: null,
     }])
-    const [full] = await hydrateAll([{ exercise: e, targets: null }])
-    setDraft((prev) => prev.map((d) => (d.exercise.id === e.id
-      ? { ...d, lastSets: full.lastSets, records: full.records, lastNote: full.lastNote }
-      : d)))
+    await fillHistory([{ exercise: e, targets: null }])
   }
 
   // Put a different exercise in a card's place for this session only.
@@ -280,7 +321,8 @@ export default function TodayTab() {
     setRoutineName(null)
     setDuration('')
     setNotes('')
-    setDate(isoDay(new Date()))
+    setPickedDate(null)
+    setLoggedOn(null)
     setStartedAt(null)
     rest.skip()
     localStorage.removeItem(DRAFT_KEY)
@@ -290,8 +332,6 @@ export default function TodayTab() {
   // the ones that actually apply.
   const todays = routines.filter((r) => r.day_of_week === todayDow)
   const others = routines.filter((r) => r.day_of_week !== todayDow)
-
-  const loggedSets = draft.flatMap((d) => d.sets.filter(draftHasData).map((s) => ({ d, s })))
 
   const swapTarget = swapping ? draft.find((d) => d.exercise.id === swapping) ?? null : null
   const inSession = useMemo(() => new Set(draft.map((d) => d.exercise.id)), [draft])
@@ -312,7 +352,7 @@ export default function TodayTab() {
 
   // Blank duration uses the clock, but only for a session logged today and at
   // most four hours: a tab left open overnight is not a fourteen-hour workout.
-  const clockMinutes = startedAt && date === isoDay(new Date()) ? Math.min(240, Math.max(1, Math.round(elapsed / 60))) : null
+  const clockMinutes = startedAt && date === today ? Math.min(240, Math.max(1, Math.round(elapsed / 60))) : null
 
   async function save() {
     if (loggedSets.length === 0) { toastError('Log at least one set first'); return }
@@ -415,6 +455,7 @@ export default function TodayTab() {
         <div style={{ minWidth: 0 }}>
           <div className="session-name">{routineName ?? 'Freestyle'}</div>
           <div className="session-meta">{startedAt ? <span className="num">{fmtDuration(elapsed)}</span> : 'Clock starts at your first set'} · {loggedSets.length} {loggedSets.length === 1 ? 'set' : 'sets'}</div>
+          {date !== today && <div className="session-date">Dated {formatNoteDate(date)}, not today</div>}
         </div>
         <button type="button" className="btn btn-ghost btn-sm" onClick={reset} title="Discard this session"><RotateCcw size={14} aria-hidden="true" /> Discard</button>
         <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={saving || loggedSets.length === 0}>
@@ -519,7 +560,7 @@ export default function TodayTab() {
       <div className="field-row">
         <div className="field">
           <label className="label" htmlFor="wo-date">Date</label>
-          <Input id="wo-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input id="wo-date" type="date" value={date} onChange={(e) => setPickedDate(e.target.value || null)} />
         </div>
         <div className="field">
           <label className="label" htmlFor="wo-duration">Minutes</label>

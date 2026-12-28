@@ -696,6 +696,7 @@ a.figure { transition: var(--t-fast); }
 .session-bar > :first-child { flex: 1; }
 .session-name { font-size: 16px; font-weight: 700; color: var(--text-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-meta { font-size: 13px; color: var(--text-dim); }
+.session-date { font-size: 13px; font-weight: 600; color: var(--text-hi); }
 @media (max-width: 768px) { .session-bar { top: var(--topbar-h); margin-left: -16px; margin-right: -16px; border-left: 0; border-right: 0; } }
 
 .set-row { display: grid; gap: 6px; align-items: center; margin-bottom: 4px; padding: 2px; transition: background-color 0.15s ease; }

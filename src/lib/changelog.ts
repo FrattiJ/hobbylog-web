@@ -1,6 +1,6 @@
 // Bump APP_VERSION and add an entry when shipping tester-visible changes — the
 // "What's New" popup fires for anyone whose last-seen version is older.
-export const APP_VERSION = '0.14.1'
+export const APP_VERSION = '0.14.2'
 
 // A release's headline changes, walked through one at a time before the full
 // list. Each step pairs a short claim with a miniature of the page it is about;
@@ -14,6 +14,14 @@ export interface Tour { steps: TourStep[]; cta: { label: string; href: string } 
 export interface ChangelogEntry { version: string; date: string; items: string[]; tour?: Tour }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.14.2',
+    date: 'Dec 2026',
+    items: [
+      'A workout is dated the day you log its first set, even if the app has been open since an earlier day. If the session is dated any day but today, the bar at the top says so',
+      'Coming back to an unfinished workout keeps the sets you logged, instead of loading that day\'s routine over them',
+    ],
+  },
   {
     version: '0.14.1',
     date: 'Dec 2026',
